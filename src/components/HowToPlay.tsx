@@ -13,8 +13,8 @@ const steps = [
     body: "Every daily puzzle drops you between two artists who seem worlds apart. Your job is to build a bridge of influence between them.",
   },
   {
-    title: "Add a connected artist",
-    body: "Each new name must have a real influence link — in either direction — to someone already on the board. Think: who shaped them, or who did they shape?",
+    title: "Add an artist",
+    body: "Type any artist you know. If they have a real influence link — in either direction — to someone already on the board, the line draws itself. If not, the name still lands on the board, unattached, and still counts as a move.",
   },
   {
     title: "Close the chain",
@@ -76,8 +76,8 @@ export default function HowToPlay({ open, onClose }: HowToPlayProps) {
             <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ember/80">
               Direction
             </span>{" "}
-            — a link counts whichever way the influence flowed. The badge on each card shows the
-            direction we know about.
+            — a link counts whichever way the influence flowed. Each arrow points from the
+            influencer to the artist they shaped.
           </p>
           <p>
             <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ember/80">

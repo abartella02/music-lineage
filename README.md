@@ -18,8 +18,9 @@ npm run check:data # validate the graph and puzzle list
 ## How the game works
 
 - Each puzzle has a **start** and a **target** artist.
-- A guess is valid when it has a documented influence edge to **any** artist already on the board (endpoints included).
-- Links are **undirected for play** — "influenced" and "influenced by" both count — but the card shows the direction we know about.
+- Any artist in the catalog can be played. If they have a documented influence edge to **any** artist already on the board (endpoints included), a line is drawn between them.
+- An unlinked guess is still placed on the board, in the **not connected** band, and still counts as a move.
+- Links are **undirected for play** — "influenced" and "influenced by" both count — but every line on the board is an arrow pointing from the influencer to the influenced.
 - The board **branches**: a guess only has to touch the existing graph, not the most recent name.
 - The puzzle is solved as soon as a path exists between the two endpoints.
 - `par` is the number of intermediate artists on the shortest known path.
@@ -57,7 +58,7 @@ Use a lowercase, hyphenated `id`. Add aliases for common spellings and abbreviat
 Append to `influences.json`. Direction matters for display; validation is undirected.
 
 ```json
-{ "from": "blue-oyster-cult", "to": "metallica", "note": "Optional context shown on the card" }
+{ "from": "blue-oyster-cult", "to": "metallica", "note": "Optional context shown when the node is selected" }
 ```
 
 Run `npm run check:data` afterwards. It verifies:
@@ -82,7 +83,8 @@ Change the epoch to set launch day. Puzzles cycle through the list in order. `np
 ```
 src/app/page.tsx              server component, picks today's puzzle
 src/app/layout.tsx            metadata and global shell
-src/components/Game.tsx       game state, input, board, persistence
+src/components/Game.tsx       game state, input, persistence
+src/components/ChainGraph.tsx influence web: layered layout, arrows, node detail
 src/components/WinDialog.tsx  result, share text, countdown
 src/components/HowToPlay.tsx  rules
 src/components/Dialog.tsx     shared modal shell

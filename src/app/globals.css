@@ -93,6 +93,14 @@ input::placeholder {
   );
 }
 
+.graph-paper {
+  background-image:
+    radial-gradient(90% 120% at 50% 0%, rgba(232, 163, 61, 0.05), transparent 62%),
+    radial-gradient(circle at 1px 1px, rgba(242, 234, 216, 0.07) 1px, transparent 0);
+  background-size: 100% 100%, 22px 22px;
+  background-position: 0 0, -1px -1px;
+}
+
 .paper {
   background-image:
     radial-gradient(120% 90% at 15% 0%, rgba(232, 163, 61, 0.09), transparent 55%),

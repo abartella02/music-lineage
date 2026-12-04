@@ -6,7 +6,6 @@ import {
   ARTISTS,
   findPathOnBoard,
   getArtist,
-  getArtistName,
   hintForBoard,
   linksToBoard,
   practicePuzzle,
@@ -24,6 +23,7 @@ import {
   saveStats,
   type Stats,
 } from "@/lib/storage";
+import ChainGraph from "./ChainGraph";
 import HowToPlay from "./HowToPlay";
 import WinDialog from "./WinDialog";
 
@@ -64,9 +64,7 @@ function reconstructMoves(ids: string[], startId: string, targetId: string): Mov
   const moves: Move[] = [];
   for (const id of ids) {
     if (!getArtist(id) || board.includes(id)) continue;
-    const links = linksToBoard(id, board);
-    if (!links.length) continue;
-    moves.push({ id, links });
+    moves.push({ id, links: linksToBoard(id, board) });
     board.push(id);
   }
   return moves;
@@ -229,13 +227,6 @@ export default function Game(props: DailyProps) {
       return;
     }
     const links = linksToBoard(artist.id, board);
-    if (!links.length) {
-      message(
-        `${artist.name} has no influence link to anyone on the board yet. Try someone who shaped — or was shaped by — a name already placed.`,
-      );
-      return;
-    }
-
     const nextMoves = [...session.moves, { id: artist.id, links }];
     const nextBoard = [...board, artist.id];
     const nowSolved = !!findPathOnBoard(nextBoard, session.start.id, session.target.id);
@@ -276,7 +267,6 @@ export default function Game(props: DailyProps) {
 
   const displayPath = session.solved ? winPath ?? [] : solutionPath;
   const hintsLeft = Math.max(0, MAX_HINTS - session.hints);
-  const onPath = new Set(winPath ?? []);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -325,8 +315,8 @@ export default function Game(props: DailyProps) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-4xl flex-1 px-4 pb-28 pt-7 sm:px-6">
-        <div className="mb-5 flex items-end justify-between gap-4">
+      <main className="mx-auto w-full max-w-4xl flex-1 px-4 pb-20 pt-5 sm:px-6">
+        <div className="mb-4 flex items-end justify-between gap-4">
           <div>
             <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-ember">
               {mode === "practice" ? "Practice pair" : `Daily #${session.number ?? "—"}`}
@@ -346,28 +336,14 @@ export default function Game(props: DailyProps) {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto_1fr] sm:items-stretch">
-          <Endpoint artist={session.start} label="Start" />
-          <div className="flex items-center justify-center py-1 sm:py-0">
-            <div className="flex items-center gap-2 sm:flex-col">
-              <span className="hidden h-8 w-px bg-bone/15 sm:block" />
-              <span className="flex h-8 w-8 items-center justify-center rounded-full border border-ember/40 bg-ember/10 font-mono text-sm text-ember">
-                ⇄
-              </span>
-              <span className="hidden h-8 w-px bg-bone/15 sm:block" />
-            </div>
-          </div>
-          <Endpoint artist={session.target} label="Target" />
-        </div>
-
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-y border-bone/10 py-3">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-y border-bone/10 py-3">
           <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-parchment/50">
             {finished ? (
               <span className={session.solved ? "text-acid" : "text-ember"}>
                 {session.solved ? "Chain closed" : "Route revealed"}
               </span>
             ) : (
-              "Every name must touch the board"
+              "Link to any name already placed"
             )}
           </p>
           <div className="flex items-center gap-2">
@@ -463,32 +439,15 @@ export default function Game(props: DailyProps) {
           </div>
         ) : null}
 
-        <section className="mt-6" aria-label="Your chain">
-          {session.moves.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-bone/15 px-5 py-10 text-center">
-              <p className="font-display text-2xl text-bone/80">The board is empty.</p>
-              <p className="mx-auto mt-2 max-w-sm text-[13px] leading-relaxed text-parchment/50">
-                Add an artist with a documented influence link to{" "}
-                <span className="text-parchment/80">{session.start.name}</span> or{" "}
-                <span className="text-parchment/80">{session.target.name}</span>. Then keep
-                building until the two ends meet.
-              </p>
-            </div>
-          ) : (
-            <ol className="relative ml-2 space-y-3 border-l border-dashed border-bone/20 pl-5 sm:ml-3">
-              {session.moves.map((move, index) => (
-                <MoveCard
-                  key={move.id}
-                  move={move}
-                  index={index}
-                  highlight={session.solved && onPath.has(move.id)}
-                />
-              ))}
-            </ol>
-          )}
-        </section>
+        <ChainGraph
+          start={session.start}
+          target={session.target}
+          moves={session.moves}
+          solved={session.solved}
+          winPath={winPath}
+        />
 
-        <div className="sticky bottom-3 z-30 mt-6">
+        <div className="mt-5">
           {finished ? (
             <div className="flex flex-col items-center justify-between gap-3 rounded-2xl border border-bone/15 bg-coal/95 px-4 py-3 shadow-card backdrop-blur sm:flex-row">
               <p className="text-sm text-parchment/70">
@@ -583,7 +542,7 @@ export default function Game(props: DailyProps) {
           )}
         </div>
 
-        <footer className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-bone/10 pt-4 font-mono text-[9px] uppercase tracking-[0.18em] text-parchment/30">
+        <footer className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-bone/10 pt-4 font-mono text-[9px] uppercase tracking-[0.18em] text-parchment/30">
           <span>{ARTISTS.length} artists · curated influence graph</span>
           <button
             type="button"
@@ -626,82 +585,4 @@ function Logo() {
   );
 }
 
-function Endpoint({ artist, label }: { artist: Artist; label: string }) {
-  return (
-    <div className="relative overflow-hidden rounded-2xl border border-bone/15 bg-coal/80 px-5 py-4 shadow-card">
-      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-ember/40 to-transparent" />
-      <p className="font-mono text-[9px] uppercase tracking-[0.3em] text-parchment/40">{label}</p>
-      <h2 className="mt-1.5 font-display text-2xl leading-tight text-bone sm:text-[28px]">
-        {artist.name}
-      </h2>
-      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[9px] uppercase tracking-[0.12em] text-parchment/45">
-        <span>{artist.genres.join(" / ")}</span>
-        <span className="text-bone/20">·</span>
-        <span>{artist.era}</span>
-        <span className="text-bone/20">·</span>
-        <span>{artist.origin}</span>
-      </div>
-    </div>
-  );
-}
 
-function MoveCard({
-  move,
-  index,
-  highlight,
-}: {
-  move: Move;
-  index: number;
-  highlight: boolean;
-}) {
-  const artist = getArtist(move.id);
-  if (!artist) return null;
-  const note = move.links.find((link) => link.note)?.note;
-
-  return (
-    <li className="animate-rise relative">
-      <span
-        className={`absolute -left-[26px] top-5 h-2 w-2 rounded-full ring-4 ring-ink ${
-          highlight ? "bg-acid" : "bg-bone/30"
-        }`}
-      />
-      <div
-        className={`rounded-xl border px-4 py-3 transition ${
-          highlight
-            ? "animate-glow border-acid/35 bg-acid/[0.04]"
-            : "border-bone/12 bg-ash/60"
-        }`}
-      >
-        <div className="flex items-baseline gap-2">
-          <span className="font-mono text-[10px] text-parchment/35">
-            {String(index + 1).padStart(2, "0")}
-          </span>
-          <h3 className="font-display text-xl leading-none text-bone">{artist.name}</h3>
-          <span className="ml-auto font-mono text-[9px] uppercase tracking-[0.12em] text-parchment/35">
-            {artist.era}
-          </span>
-        </div>
-        <p className="mt-1.5 font-mono text-[9px] uppercase tracking-[0.12em] text-parchment/40">
-          {artist.genres.join(" / ")} · {artist.origin}
-        </p>
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
-          {move.links.map((link) => (
-            <span
-              key={link.artistId}
-              className="inline-flex items-center gap-1.5 rounded-full border border-bone/10 bg-ink/40 px-2.5 py-1 text-[11px] text-parchment/70"
-            >
-              <span className="font-mono text-[10px] text-ember/90">
-                {link.relation === "influenced" ? "→" : "←"}
-              </span>
-              {link.relation === "influenced" ? "influenced" : "influenced by"}{" "}
-              <span className="text-bone/90">{getArtistName(link.artistId)}</span>
-            </span>
-          ))}
-        </div>
-        {note ? (
-          <p className="mt-2 text-[11px] leading-relaxed text-parchment/40">↳ {note}</p>
-        ) : null}
-      </div>
-    </li>
-  );
-}
