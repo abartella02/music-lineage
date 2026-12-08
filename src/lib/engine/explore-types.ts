@@ -34,3 +34,8 @@ export type ExploreView = {
   /** True when the URL asked for an artist that is not in the published graph. */
   missingArtistId?: string;
 };
+
+/** Result of resolving a typed artist name from the explorer search box. */
+export type ArtistLookup =
+  | { status: "found"; id: string; name: string }
+  | { status: "unknown"; suggestions: { id: string; name: string }[] };

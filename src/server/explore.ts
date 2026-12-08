@@ -9,7 +9,12 @@ import {
   type GraphData,
   type PracticeBucket,
 } from "@/lib/engine/types";
-import type { ExploreBranch, ExploreCard, ExploreView } from "@/lib/engine/explore-types";
+import type {
+  ArtistLookup,
+  ExploreBranch,
+  ExploreCard,
+  ExploreView,
+} from "@/lib/engine/explore-types";
 
 /**
  * Read path for the explorer page. It never ships the whole graph: one focused
@@ -92,7 +97,8 @@ export async function getExploreView(artistId?: string): Promise<ExploreView> {
     index.getArtist(DEFAULT_FOCUS) ??
     data.artists.reduce((best, artist) =>
       (artist.fame ?? 0) > (best.fame ?? 0) ? artist : best,
-    );  const focus = requested ?? fallback;
+    );
+  const focus = requested ?? fallback;
 
   const seen = new Set<string>([focus.id]);
   const branches: ExploreBranch[] = [];
@@ -123,4 +129,24 @@ export async function getExploreView(artistId?: string): Promise<ExploreView> {
   };
   if (artistId && !requested) view.missingArtistId = artistId;
   return view;
+}
+
+/**
+ * Resolves a typed artist name for the explorer's search box. An empty query
+ * returns the default focus, so submitting the blank field restarts at The
+ * Beatles exactly like landing on /explore.
+ */
+export async function resolveArtistQuery(query: string): Promise<ArtistLookup> {
+  const index = await loadGraphIndex();
+  const cleaned = query.trim();
+  const artist = cleaned
+    ? index.resolveArtist(cleaned)
+    : (index.getArtist(DEFAULT_FOCUS) ?? index.artists[0]);
+  if (artist) return { status: "found", id: artist.id, name: artist.name };
+  return {
+    status: "unknown",
+    suggestions: index
+      .suggestArtists(cleaned, 4)
+      .map((suggestion) => ({ id: suggestion.id, name: suggestion.name })),
+  };
 }
