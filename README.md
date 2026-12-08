@@ -84,6 +84,7 @@ sources               citation: url, title, quote, revision id
 influence_sources     evidence attached to an edge
 wikipedia_checks      cached article scans, one row per artist
 wikipedia_section_scans  cached wikitext section scans, one row per artist
+band_members          band + member pairs from Wikidata P463/P527
 puzzles               cycle index, endpoints, frozen par + solution path
 ```
 
@@ -98,8 +99,26 @@ Edges are `draft` or `published`, with confidence:
 - `documented` — hand-curated edges.
 - `dataset` — imported from the AllMusic-derived candidate set; published only after the publish step.
 - `verified` — a Wikipedia article independently states the relationship; the edge carries its own citation row.
+- `inferred` — derived from band membership (see below), never stated as such anywhere; carries the member's evidence plus a membership citation.
 
 `graph:verify` scans an artist's Wikipedia article once and can attach evidence to many edges, so verification is resumable and cheap relative to checking pairs one at a time.
+
+### Band inheritance
+
+An artist who shaped **Freddie Mercury** most likely shaped **Queen** too, even though no source says "X influenced Queen". `graph:members` reads Wikidata membership (`P463` on people, `P527` on groups) into `band_members`, and `graph:inherit` copies each member's **incoming** influences onto their band as `inferred` edges:
+
+```
+X → Freddie Mercury   becomes   X → Queen   (note: "Member inheritance: Freddie Mercury")
+```
+
+The rule is deliberately one-directional and narrow:
+
+- Only a member's own influences are carried **to the band**; a member's influence on others says nothing about the band.
+- Influences that came from **inside the same band** are skipped (that chemistry is already represented).
+- Pairs the band is already connected to, in either direction, are left alone.
+- At most 30 inherited edges per band, ordered by the influencer's fame, to keep prolific line-ups from flooding the graph.
+
+Every inherited edge copies the evidence rows of the member edge and adds a Wikidata membership citation, so it is never uncited. Current build: 546 memberships across 377 bands produced 3,626 inferred edges.
 
 ### Wikipedia section discovery
 
@@ -233,6 +252,8 @@ scripts/export.ts             Postgres -> private exports/
 scripts/import-graph.ts       ICM/AllMusic candidates -> Postgres
 scripts/resolve-identities.ts Wikidata / MusicBrainz identity resolution
 scripts/fetch-images.ts       Wikidata P18 portraits -> artists.image_url
+scripts/fetch-members.ts      Wikidata band membership -> band_members
+scripts/inherit-influences.ts member influences -> inferred band edges
 scripts/publish-graph.ts      select and publish the playable core
 scripts/verify-edges.ts       Wikipedia evidence -> verified edges
 scripts/check-data.mjs        curated snapshot validator

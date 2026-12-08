@@ -43,6 +43,13 @@
       "when": 1796743430029,
       "tag": "0005_amazing_energizer",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796754995575,
+      "tag": "0006_futuristic_wolfpack",
+      "breakpoints": true
     }
   ]
 }

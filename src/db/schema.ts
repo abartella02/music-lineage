@@ -136,6 +136,32 @@ export const artistAliases = pgTable(
   ],
 );
 
+/**
+ * Band membership from Wikidata (P463 on the person, P527 on the group).
+ *
+ * Used only to carry a member's own influences over to their band — the artist
+ * who shaped Freddie Mercury most likely shaped Queen too. The reverse is never
+ * assumed, and influences that came from inside the band are ignored.
+ */
+export const bandMembers = pgTable(
+  "band_members",
+  {
+    bandId: text("band_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => artists.id, { onDelete: "cascade" }),
+    /** Wikidata item the membership was read from. */
+    sourceUrl: text("source_url"),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.bandId, table.memberId] }),
+    index("band_members_member_idx").on(table.memberId),
+  ],
+);
+
 export const genres = pgTable("genres", {
   id: text("id").primaryKey(),
   name: text("name").notNull().unique(),
