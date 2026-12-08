@@ -6,20 +6,39 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "check:data": "node scripts/check-data.mjs"
+    "check:data": "node scripts/check-data.mjs",
+    "check:db": "tsx scripts/check-db.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:push": "drizzle-kit push",
+    "db:seed": "tsx scripts/seed.ts",
+    "db:export": "tsx scripts/export.ts",
+    "db:setup": "npm run db:migrate && npm run db:seed",
+    "db:studio": "drizzle-kit studio",
+    "graph:import": "tsx scripts/import-graph.ts",
+    "graph:resolve": "tsx scripts/resolve-identities.ts",
+    "graph:publish": "tsx scripts/publish-graph.ts",
+    "graph:score": "tsx scripts/score-obscurity.ts",
+    "graph:discover": "tsx scripts/discover-edges.ts",
+    "graph:verify": "tsx scripts/verify-edges.ts"
   },
   "dependencies": {
+    "drizzle-orm": "^0.45.4",
     "next": "16.5.0",
+    "postgres": "^4.2.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "autoprefixer": "^10.4.20",
+    "drizzle-kit": "^0.31.11",
     "postcss": "^8.4.49",
     "tailwindcss": "3.4.19",
+    "tsx": "^4.23.15",
     "typescript": "^5.7.0"
   }
 }

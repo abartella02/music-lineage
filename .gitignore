@@ -40,3 +40,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local candidate imports (AllMusic-derived; never redistributed)
+/imports/*
+!/imports/README.md
+
+# private database snapshots
+/exports/
