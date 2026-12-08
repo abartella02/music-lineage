@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import type { FormEvent } from "react";
+import { resolveArtistAction } from "@/app/actions";
 import { BUCKET_TONES } from "./bucket-tones";
 import Logo from "./Logo";
 import type { ExploreBranch, ExploreCard, ExploreView } from "@/lib/engine/explore-types";
@@ -163,6 +165,96 @@ function placeNodes(
   });
 }
 
+function ExploreSearch({
+  onStart,
+  disabled,
+}: {
+  onStart: (artist: { id: string; name: string }) => void;
+  disabled: boolean;
+}) {
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [suggestions, setSuggestions] = useState<{ id: string; name: string }[] | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setMessage(null);
+    setSuggestions(null);
+    try {
+      const result = await resolveArtistAction(query);
+      if (result.status === "found") {
+        setQuery("");
+        onStart({ id: result.id, name: result.name });
+      } else {
+        setSuggestions(result.suggestions);
+        setMessage(
+          result.suggestions.length
+            ? "No exact match — try one of these:"
+            : "No artist matches that name.",
+        );
+      }
+    } catch {
+      setMessage("Search failed — try again.");
+    } finally {
+      setBusy(false);
+      inputRef.current?.focus();
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className="flex flex-col items-end gap-1.5">
+      <div className="flex items-center gap-1.5">
+        <input
+          ref={inputRef}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="The Beatles"
+          aria-label="Start from an artist"
+          autoComplete="off"
+          spellCheck={false}
+          className="w-44 rounded-full border border-bone/15 bg-coal/70 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-bone placeholder:text-parchment/30 focus:border-bone/40 focus:outline-none"
+        />
+        <button
+          type="submit"
+          disabled={busy || disabled}
+          aria-label="Start from this artist"
+          className="flex h-7 w-7 items-center justify-center rounded-full border border-bone/15 text-parchment/60 transition hover:border-bone/35 hover:text-bone disabled:opacity-30"
+        >
+          →
+        </button>
+      </div>
+      {message ? (
+        <p className="max-w-[220px] text-right font-mono text-[9px] uppercase tracking-[0.12em] text-parchment/40">
+          {message}
+        </p>
+      ) : null}
+      {suggestions?.length ? (
+        <div className="flex max-w-[240px] flex-wrap justify-end gap-1">
+          {suggestions.map((suggestion) => (
+            <button
+              key={suggestion.id}
+              type="button"
+              onClick={() => {
+                setSuggestions(null);
+                setMessage(null);
+                setQuery("");
+                onStart(suggestion);
+              }}
+              className="rounded-full border border-bone/15 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-parchment/60 transition hover:border-ember/50 hover:text-bone"
+            >
+              {suggestion.name}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </form>
+  );
+}
+
 export default function ExploreTree({ view }: { view: ExploreView }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -213,6 +305,12 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
     const previous = trail[trail.length - 2];
     setTrail((steps) => steps.slice(0, -1));
     if (previous) go(previous.id);
+  };
+
+  const startFrom = (artist: { id: string; name: string }) => {
+    currentId.current = artist.id;
+    setTrail([{ id: artist.id, name: artist.name }]);
+    go(artist.id);
   };
 
   const parents = useMemo(
@@ -267,26 +365,29 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
               Pick a connected artist to move the node into focus
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={back}
-              disabled={trail.length < 2 || pending}
-              className="rounded-full border border-bone/15 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/60 transition hover:border-bone/35 hover:text-bone disabled:opacity-30"
-            >
-              Back
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setTrail(trail.slice(0, 1));
-                go(trail[0]?.id ?? focus.id);
-              }}
-              disabled={pending}
-              className="rounded-full border border-bone/15 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/60 transition hover:border-bone/35 hover:text-bone disabled:opacity-30"
-            >
-              Restart
-            </button>
+          <div className="flex flex-col items-end gap-2">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={back}
+                disabled={trail.length < 2 || pending}
+                className="rounded-full border border-bone/15 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/60 transition hover:border-bone/35 hover:text-bone disabled:opacity-30"
+              >
+                Back
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTrail(trail.slice(0, 1));
+                  go(trail[0]?.id ?? focus.id);
+                }}
+                disabled={pending}
+                className="rounded-full border border-bone/15 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/60 transition hover:border-bone/35 hover:text-bone disabled:opacity-30"
+              >
+                Restart
+              </button>
+            </div>
+            <ExploreSearch onStart={startFrom} disabled={pending} />
           </div>
         </div>
 
