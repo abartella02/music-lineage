@@ -224,9 +224,21 @@ function ExploreSearch({
           type="submit"
           disabled={busy || disabled}
           aria-label="Start from this artist"
-          className="flex h-7 w-7 items-center justify-center rounded-full border border-bone/15 text-parchment/60 transition hover:border-bone/35 hover:text-bone disabled:opacity-30"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-bone/15 text-parchment/60 transition hover:border-bone/35 hover:text-bone disabled:opacity-30"
         >
-          →
+          <svg
+            viewBox="0 0 16 16"
+            aria-hidden="true"
+            className="h-3.5 w-3.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M2.5 8h10" />
+            <path d="M8.5 4 12.5 8l-4 4" />
+          </svg>
         </button>
       </div>
       {message ? (
@@ -393,26 +405,23 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
           </div>
         </div>
 
-        <nav aria-label="Trail" className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1">
-          {trail.map((step, index) => {
-            const last = index === trail.length - 1;
-            return (
+        {trail.length > 1 ? (
+          <nav aria-label="Trail" className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1">
+            {trail.slice(0, -1).map((step, index) => (
               <span key={`${step.id}-${index}`} className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => visit(index)}
-                  disabled={pending || last}
-                  className={`font-mono text-[10px] uppercase tracking-[0.16em] transition ${
-                    last ? "text-bone" : "text-parchment/40 hover:text-parchment/80"
-                  }`}
+                  disabled={pending}
+                  className="font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/40 transition hover:text-parchment/80"
                 >
                   {step.name}
                 </button>
-                {last ? null : <span className="text-parchment/25">›</span>}
+                <span className="text-parchment/25">›</span>
               </span>
-            );
-          })}
-        </nav>
+            ))}
+          </nav>
+        ) : null}
 
         {view.missingArtistId ? (
           <p className="mb-3 rounded-xl border border-ember/25 bg-ember/5 px-3 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-ember/80">
@@ -493,10 +502,7 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                   />
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink via-ink/25 to-transparent" />
                   <div className="absolute inset-x-0 bottom-0 p-4">
-                    <p className="font-mono text-[8px] uppercase tracking-[0.3em] text-ember">
-                      In focus
-                    </p>
-                    <h1 className="mt-1 font-display text-2xl leading-none tracking-tight text-bone sm:text-3xl">
+                    <h1 className="font-display text-2xl leading-none tracking-tight text-bone sm:text-3xl">
                       {focus.name}
                     </h1>
                   </div>
