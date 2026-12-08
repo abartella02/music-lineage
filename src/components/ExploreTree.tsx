@@ -7,8 +7,8 @@ import { BUCKET_TONES } from "./bucket-tones";
 import Logo from "./Logo";
 import type { ExploreBranch, ExploreCard, ExploreView } from "@/lib/engine/explore-types";
 
-const NODES_PER_SIDE = 6;
-const ARC_DEGREES = 120;
+const NODES_PER_SIDE = 10;
+const ARC_DEGREES = 140;
 
 function initials(name: string): string {
   const words = name.replace(/^the\s+/i, "").trim().split(/\s+/).filter(Boolean);
@@ -121,14 +121,17 @@ function placeNodes(
   if (!list.length || !size.w || !size.h) return [];
   const cx = size.w / 2;
   const cy = size.h / 2;
-  const rx = Math.max(215, size.w * 0.46);
-  const ry = Math.max(200, size.h * 0.4);
+  const rx = Math.max(210, Math.min(size.w * 0.46, size.w / 2 - 70));
+  const ry = Math.max(200, size.h * 0.42);
   const base = side === "left" ? 180 : 0;
+  const step = list.length === 1 ? 0 : ARC_DEGREES / (list.length - 1);
   return list.map((branch, index) => {
+    // Ancestors run top-left to bottom-left; descendants mirror them from the
+    // top-right down, so the best-known neighbours sit nearest the top.
     const offset =
-      list.length === 1
-        ? 0
-        : -ARC_DEGREES / 2 + (ARC_DEGREES * index) / (list.length - 1);
+      side === "left"
+        ? -ARC_DEGREES / 2 + step * index
+        : ARC_DEGREES / 2 - step * index;
     const angle = base + offset;
     const radians = (angle * Math.PI) / 180;
     return {
@@ -202,7 +205,8 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
   );
   const leftNodes = useMemo(() => placeNodes(parents, "left", size), [parents, size]);
   const rightNodes = useMemo(() => placeNodes(children, "right", size), [children, size]);
-  const hiddenCount = Math.max(0, view.branches.length - (leftNodes.length + rightNodes.length));
+  const shownOnRing = leftNodes.length + rightNodes.length;
+  const hiddenCount = Math.max(0, view.branches.length - shownOnRing);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -296,7 +300,7 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
         <div className="overflow-x-auto pb-2 scrollbar-thin">
           <div
             ref={stageRef}
-            className={`relative mx-auto h-[600px] w-full min-w-[780px] max-w-5xl sm:h-[640px] ${
+            className={`relative mx-auto h-[660px] w-full min-w-[780px] max-w-5xl sm:h-[780px] ${
               pending ? "opacity-80" : ""
             }`}
           >
@@ -337,6 +341,21 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                 );
               })}
             </svg>
+
+            {hiddenCount > 0 ? (
+              <button
+                type="button"
+                onClick={() =>
+                  document
+                    .getElementById("all-branches")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" })
+                }
+                aria-label={`Show ${hiddenCount} more branches in the list`}
+                className="absolute left-1/2 top-2 z-30 -translate-x-1/2 rounded-full border border-dashed border-bone/30 bg-coal/90 px-3.5 py-2 font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/60 transition hover:border-ember/60 hover:text-bone"
+              >
+                +{hiddenCount} more ↓
+              </button>
+            ) : null}
 
             <div className="absolute inset-0 z-20 flex items-center justify-center">
               <article
@@ -424,7 +443,7 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[9px] uppercase tracking-[0.16em] text-parchment/35">
           <span>← ancestors · descendants →</span>
           <span>
-            {leftNodes.length + rightNodes.length} on the ring
+            {shownOnRing} on the ring
             {view.branchTotal > view.branches.length
               ? ` · best-known ${view.branches.length} of ${view.branchTotal} links`
               : ` of ${view.branchTotal}`}
@@ -432,7 +451,11 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
         </div>
 
         {hiddenCount > 0 ? (
-          <section aria-label="All branches" className="mt-5 border-t border-bone/10 pt-4">
+          <section
+            id="all-branches"
+            aria-label="All branches"
+            className="mt-5 scroll-mt-4 border-t border-bone/10 pt-4"
+          >
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="font-mono text-[10px] uppercase tracking-[0.28em] text-parchment/45">
                 All branches
