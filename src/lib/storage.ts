@@ -1,3 +1,8 @@
+import {
+  PRACTICE_BUCKET_IDS,
+  type PracticeBucket,
+} from "@/lib/engine/types";
+
 export type SavedDaily = {
   ids: string[];
   hints: number;
@@ -72,6 +77,30 @@ export function saveStats(stats: Stats): void {
   if (!canStore()) return;
   try {
     window.localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+  } catch {
+    // ignore
+  }
+}
+
+const PRACTICE_BUCKET_KEY = "lineage:practice-bucket";
+
+export function loadPracticeBucket(): PracticeBucket {
+  if (!canStore()) return "niche";
+  try {
+    const raw = window.localStorage.getItem(PRACTICE_BUCKET_KEY);
+    if (raw && (PRACTICE_BUCKET_IDS as readonly string[]).includes(raw)) {
+      return raw as PracticeBucket;
+    }
+  } catch {
+    // ignore
+  }
+  return "niche";
+}
+
+export function savePracticeBucket(bucket: PracticeBucket): void {
+  if (!canStore()) return;
+  try {
+    window.localStorage.setItem(PRACTICE_BUCKET_KEY, bucket);
   } catch {
     // ignore
   }

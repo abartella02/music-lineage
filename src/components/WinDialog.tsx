@@ -2,20 +2,19 @@
 
 import { useEffect, useState } from "react";
 import Dialog from "./Dialog";
-import { getArtistName } from "@/lib/graph";
+import type { PathStep } from "@/lib/engine/types";
 import type { Stats } from "@/lib/storage";
 
 type WinDialogProps = {
   open: boolean;
   onClose: () => void;
   solved: boolean;
-  gaveUp: boolean;
   practice: boolean;
   number: number | null;
   moves: number;
   par: number;
   hints: number;
-  path: string[];
+  path: PathStep[];
   stats: Stats | null;
   shareText: string;
   onPractice: () => void;
@@ -55,7 +54,6 @@ export default function WinDialog({
   open,
   onClose,
   solved,
-  gaveUp,
   practice,
   number,
   moves,
@@ -114,11 +112,11 @@ export default function WinDialog({
             {solved ? "Your chain" : "Shortest route"}
           </p>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
-            {path.map((id, index) => (
-              <span key={`${id}-${index}`} className="flex items-center gap-2">
-                {index > 0 ? <span className="font-mono text-ember/80">→</span> : null}
+            {path.map((step, position) => (
+              <span key={`${step.id}-${position}`} className="flex items-center gap-2">
+                {position > 0 ? <span className="font-mono text-ember/80">→</span> : null}
                 <span className="rounded-full border border-bone/15 bg-ash px-3 py-1 text-sm text-bone">
-                  {getArtistName(id)}
+                  {step.name}
                 </span>
               </span>
             ))}

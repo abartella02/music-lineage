@@ -81,6 +81,12 @@ export default function HowToPlay({ open, onClose }: HowToPlayProps) {
           </p>
           <p>
             <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ember/80">
+              Board
+            </span>{" "}
+            — drag any placed name to rearrange the web. The two ends stay pinned to their sides.
+          </p>
+          <p>
+            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ember/80">
               Hints
             </span>{" "}
             — three per puzzle. A hint points to a real next step, not necessarily the shortest
@@ -90,13 +96,17 @@ export default function HowToPlay({ open, onClose }: HowToPlayProps) {
             <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ember/80">
               Practice
             </span>{" "}
-            — unlimited random pairs, no streak, no waiting for midnight.
+            — unlimited random pairs, no streak, no waiting for midnight. Pick a difficulty from{" "}
+            <span className="text-parchment/70">household</span> down to{" "}
+            <span className="text-parchment/70">impossible</span>; deeper buckets draw from artists
+            far fewer people could name.
           </p>
         </div>
 
         <p className="border-t border-bone/10 pt-4 text-[11px] leading-relaxed text-parchment/35">
-          Links are hand-curated from published interviews, liner notes, and music histories. The
-          graph is deliberately opinionated; if a connection feels missing, it probably is.
+          Links come from published interviews, liner notes, and music histories — a small curated
+          core plus a larger dataset of documented influence claims. The graph is deliberately
+          opinionated; if a connection feels missing, it probably is.
         </p>
       </div>
     </Dialog>
