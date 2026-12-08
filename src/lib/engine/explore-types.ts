@@ -1,0 +1,36 @@
+import type { PracticeBucket } from "./types";
+
+/**
+ * Client-safe shapes for the explorer. They live in the pure engine module so a
+ * client component can import the types without touching the server module.
+ */
+
+export type ExploreCard = {
+  id: string;
+  name: string;
+  era: string;
+  origin: string;
+  genres: string[];
+  obscurity: number;
+  bucket: PracticeBucket;
+  bucketLabel: string;
+  fame: number;
+  degree: number;
+  imageUrl?: string;
+  imagePage?: string;
+};
+
+export type ExploreBranch = {
+  card: ExploreCard;
+  /** `influencedBy` means the neighbour shaped the focused artist. */
+  relation: "influencedBy" | "influenced";
+};
+
+export type ExploreView = {
+  focus: ExploreCard;
+  branches: ExploreBranch[];
+  /** Neighbours that exist, before the display cap. */
+  branchTotal: number;
+  /** True when the URL asked for an artist that is not in the published graph. */
+  missingArtistId?: string;
+};

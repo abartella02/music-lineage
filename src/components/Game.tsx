@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import Link from "next/link";
 import {
   newPracticeBoardAction,
   requestHintAction,
@@ -27,8 +28,10 @@ import {
   saveStats,
   type Stats,
 } from "@/lib/storage";
+import { BUCKET_TONES } from "./bucket-tones";
 import ChainGraph from "./ChainGraph";
 import HowToPlay from "./HowToPlay";
+import Logo from "./Logo";
 import WinDialog from "./WinDialog";
 
 type Session = {
@@ -48,29 +51,6 @@ const MAX_HINTS = 3;
  * Difficulty colours. Idle pills stay muted; the true colour appears on hover
  * and stays on the selected pill. Full class strings so Tailwind keeps them.
  */
-const BUCKET_TONES: Record<PracticeBucket, { hover: string; active: string }> = {
-  household: {
-    hover: "hover:border-emerald-400/50 hover:text-emerald-300",
-    active: "border-emerald-400/60 bg-emerald-400/10 text-emerald-300",
-  },
-  niche: {
-    hover: "hover:border-lime-400/50 hover:text-lime-300",
-    active: "border-lime-400/60 bg-lime-400/10 text-lime-300",
-  },
-  deepcut: {
-    hover: "hover:border-yellow-400/50 hover:text-yellow-300",
-    active: "border-yellow-400/60 bg-yellow-400/10 text-yellow-300",
-  },
-  underground: {
-    hover: "hover:border-orange-400/50 hover:text-orange-300",
-    active: "border-orange-400/60 bg-orange-400/10 text-orange-300",
-  },
-  impossible: {
-    hover: "hover:border-red-400/50 hover:text-red-400",
-    active: "border-red-400/60 bg-red-400/10 text-red-400",
-  },
-};
-
 function makeSession(board: BoardState, number: number | null): Session {
   return { number, board, hints: 0, gaveUp: false };
 }
@@ -403,6 +383,12 @@ export default function Game(props: DailyProps) {
             >
               How to play
             </button>
+            <Link
+              href="/explore"
+              className="rounded-full border border-bone/15 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/70 transition hover:border-bone/35 hover:text-bone"
+            >
+              Explore
+            </Link>
             <div className="flex rounded-full border border-bone/15 p-0.5">
               <button
                 type="button"
@@ -731,12 +717,4 @@ export default function Game(props: DailyProps) {
   );
 }
 
-function Logo() {
-  return (
-    <span className="relative flex h-9 w-9 items-center justify-center rounded-full border border-bone/20 bg-ash">
-      <span className="absolute h-px w-5 -rotate-45 bg-ember/80" />
-      <span className="absolute h-px w-5 rotate-45 bg-parchment/50" />
-      <span className="h-1.5 w-1.5 rounded-full bg-bone" />
-    </span>
-  );
-}
+
