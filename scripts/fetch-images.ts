@@ -12,10 +12,9 @@ import { chunk } from "./lib/util";
  * at the file's page for attribution.
  *
  * P18 files vary wildly in resolution, so this command also asks Commons for the
- * real size. Anything under MIN_WIDTH is first retried through the English
- * Wikipedia page image (often a sharper infobox photo); if it is still too soft
- * the image is dropped and the card falls back to a monogram rather than showing
- * a visibly pixelated portrait.
+ * real size and retries soft files through the English Wikipedia page image,
+ * which is often a sharper infobox photo. The best available file is kept either
+ * way: a slightly upscaled portrait reads better than a monogram.
  *
  * Portraits are hotlinked as bounded-width thumbnails; nothing is downloaded.
  * Usage:
@@ -29,8 +28,11 @@ const USER_AGENT = `Lineage/0.1 (${process.env.MUSICBRAINZ_CONTACT ?? "lineage-d
 
 /** Requested thumbnail width; also the ceiling for stored images. */
 const THUMB_WIDTH = 800;
-/** Below this delivered width the card would upscale visibly. */
-const MIN_WIDTH = 450;
+/**
+ * Retry through the Wikipedia page image when the P18 file is softer than this.
+ * A softer file is still kept — a blurry portrait beats a monogram.
+ */
+const UPGRADE_BELOW = 600;
 const BATCH_SIZE = 50;
 
 type Row = typeof artists.$inferSelect;
@@ -249,7 +251,7 @@ async function main() {
     if (!fileName) continue;
     const info = files.get(fileKey(fileName));
     const width = info?.originalWidth ?? 0;
-    if (width >= MIN_WIDTH) continue;
+    if (width >= UPGRADE_BELOW) continue;
     const title = wikiByArtist.get(artist.id);
     if (title) upgrades.set(artist.id, title);
   }
@@ -259,7 +261,6 @@ async function main() {
 
   let updated = 0;
   let upgraded = 0;
-  let dropped = 0;
   let withImage = 0;
 
   for (const artist of todo) {
@@ -278,8 +279,7 @@ async function main() {
     }
 
     const width = next ? thumbWidthFor(next.originalWidth) : 0;
-    const accepted = next && width >= MIN_WIDTH ? next : null;
-    if (next && !accepted) dropped += 1;
+    const accepted = next ?? null;
 
     const url = accepted?.thumbUrl ?? null;
     const page = accepted ? accepted.pageUrl || null : null;
@@ -303,8 +303,7 @@ async function main() {
 
   console.log(
     `Done: ${updated} updated, ${upgraded} upgraded from Wikipedia, ` +
-      `${dropped} too soft to use, ${totalWithImage.length}/${artistRows.length} published artists ` +
-      `have a portrait at ≥${MIN_WIDTH}px.`,
+      `${totalWithImage.length}/${artistRows.length} published artists have a portrait.`,
   );
 }
 
