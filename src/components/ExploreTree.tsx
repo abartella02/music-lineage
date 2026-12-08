@@ -9,6 +9,8 @@ import type { ExploreBranch, ExploreCard, ExploreView } from "@/lib/engine/explo
 
 const NODES_PER_SIDE = 10;
 const ARC_DEGREES = 140;
+/** Half the portrait size, used to anchor the pill's photo on the ring. */
+const NODE_HALF = 20;
 
 function initials(name: string): string {
   const words = name.replace(/^the\s+/i, "").trim().split(/\s+/).filter(Boolean);
@@ -121,7 +123,7 @@ function placeNodes(
   if (!list.length || !size.w || !size.h) return [];
   const cx = size.w / 2;
   const cy = size.h / 2;
-  const rx = Math.max(200, Math.min(size.w * 0.46, size.w / 2 - 140));
+  const rx = Math.max(200, Math.min(size.w * 0.46, size.w / 2 - 148));
   const ry = Math.max(200, size.h * 0.42);
   const base = side === "left" ? 180 : 0;
   const step = list.length === 1 ? 0 : ARC_DEGREES / (list.length - 1);
@@ -300,7 +302,7 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
         <div className="overflow-x-auto pb-2 scrollbar-thin">
           <div
             ref={stageRef}
-            className={`relative mx-auto h-[660px] w-full min-w-[780px] max-w-5xl sm:h-[780px] ${
+            className={`relative mx-auto h-[720px] w-full min-w-[900px] max-w-5xl sm:h-[840px] ${
               pending ? "opacity-80" : ""
             }`}
           >
@@ -408,16 +410,14 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                   disabled={pending}
                   aria-label={`Explore ${card.name}`}
                   title={`${card.name} · ${relation === "influencedBy" ? "ancestor" : "descendant"}`}
-                  className={`group absolute z-10 h-14 w-14 -translate-x-1/2 -translate-y-1/2 transition disabled:opacity-40 sm:h-16 sm:w-16 ${
-                    travelling === card.id ? "animate-glow rounded-full" : ""
-                  }`}
-                  style={{ left: node.x, top: node.y }}
+                  className={`group absolute z-10 flex -translate-y-1/2 items-center rounded-full border bg-coal/90 pr-2.5 shadow-card transition disabled:opacity-40 ${
+                    active ? "border-ember/70" : "border-bone/20 hover:border-bone/40"
+                  } ${travelling === card.id ? "animate-glow" : ""}`}
+                  style={{ left: node.x - NODE_HALF, top: node.y }}
                 >
                   <span
-                    className={`relative block h-full w-full overflow-hidden rounded-full border-2 transition ${
-                      active
-                        ? "scale-105 border-ember/80"
-                        : "border-bone/20 group-hover:border-bone/40"
+                    className={`relative h-10 w-10 shrink-0 overflow-hidden rounded-full transition ${
+                      active ? "scale-105" : ""
                     }`}
                   >
                     <Portrait
@@ -430,9 +430,9 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                     />
                   </span>
                   <span
-                    className={`absolute top-1/2 max-w-[96px] -translate-y-1/2 truncate whitespace-nowrap rounded-md bg-coal/85 px-1.5 py-0.5 text-center font-display text-[12px] leading-tight shadow-sm transition ${
-                      relation === "influencedBy" ? "right-full mr-1.5" : "left-full ml-1.5"
-                    } ${active ? "text-bone" : "text-parchment/75"}`}
+                    className={`max-w-[100px] whitespace-normal px-2 text-left font-display text-[12px] leading-[1.15] transition ${
+                      active ? "text-bone" : "text-parchment/80"
+                    }`}
                   >
                     {card.name}
                   </span>
