@@ -52,6 +52,7 @@ npm run check:db     # validate the live graph, identities and puzzles
 - Guess resolution, hints, practice pairs and the give-up route all run as **server actions**. The browser never receives the full graph — only the artists it has placed, the edges between them, and (after a give-up) the shortest route.
 - Daily progress, streaks, and results are stored in `localStorage`.
 - Practice mode generates random pairs with at least three links between them.
+- **Explore** (`/explore`) turns the graph into a skill tree: one artist card in focus, its ancestors and descendants as branch cards, and a trail you can rewind. Each card shows a portrait (Wikidata P18, cached as a Commons thumbnail URL), era, origin, genres and an obscurity pill. Like the game, the page only receives the focused card and its neighbours.
 
 ## Data
 
@@ -73,7 +74,7 @@ src/data/puzzles.json     # { start, target } pairs, cycled by date
 Tables (`src/db/schema.ts`):
 
 ```
-artists               id, name, era, origin, fame, obscurity, status
+artists               id, name, era, origin, fame, obscurity, status, image_url, image_page
 artist_aliases        alias + normalized form, one row per alias
 artist_external_ids   allmusic | musicbrainz | wikidata | wikipedia keys
 genres                normalized genre names
@@ -144,6 +145,7 @@ npm run graph:resolve -- --provider=names --limit=6000
 npm run graph:resolve -- --provider=wikipedia   # fallback for missing Wikidata labels
 npm run graph:publish                     # promote 5,000 connected artists
 npm run graph:score                       # refresh obscurity scores
+npm run graph:images                      # fetch portraits from Wikidata P18
 npm run graph:verify -- --limit=200       # optional: add Wikipedia citations
 npm run graph:discover -- --limit=200     # optional: mine influence/legacy sections
 npm run check:db
@@ -153,6 +155,7 @@ npm run check:db
 - `graph:resolve` batch-resolves exact English labels through Wikidata, storing QIDs, MusicBrainz ids, English Wikipedia titles and sitelink counts (`fame`). If a label is missing, `--provider=wikipedia` looks names up as article titles instead, and `--provider=musicbrainz` is the slow exact-name fallback.
 - `graph:publish` selects the giant connected component, keeps one artist per normalized name, publishes the core and its edges, and repairs any puzzle pair that the larger graph made adjacent. Artists already published keep a 2,000-point head start, so the playable set turns over gradually; a famous act known only from Wikipedia discovery still replaces a much more obscure published artist.
 - `graph:score` recomputes the artist-level obscurity score used to keep practice pairs and suggestions guessable. `graph:publish` runs it automatically.
+- `graph:images` reads the Wikidata P18 claim and stores a bounded-width Commons thumbnail plus the file page for attribution; artists without one fall back to a generated monogram.
 - `graph:verify` reads Wikipedia articles, stores per-edge citations with revision ids and quotes, and upgrades `dataset` edges to `verified`.
 - `graph:discover` mines Wikipedia influence and legacy sections for new artists and edges, inserting them as candidates and drafts with citations. See [Wikipedia section discovery](#wikipedia-section-discovery).
 
@@ -206,18 +209,22 @@ Change the epoch to set launch day. Puzzles cycle through the list in order. `gr
 
 ```
 src/app/page.tsx              server component: picks today's puzzle, sends a minimal board
+src/app/explore/page.tsx      server component: one focused artist plus its branches
 src/app/actions.ts            server actions: guess, hint, restore, route, practice
 src/app/layout.tsx            metadata and global shell
 src/components/Game.tsx       game state, input, persistence
+src/components/ExploreTree.tsx skill-tree explorer: focus card, branches, trail
 src/components/ChainGraph.tsx influence web: force layout, arrows, drag, node detail
 src/components/WinDialog.tsx  result, share text, countdown
 src/components/HowToPlay.tsx  rules
 src/components/Dialog.tsx     shared modal shell
 src/lib/engine/types.ts       domain types, dependency-free
 src/lib/engine/graph.ts       name matching, edges, BFS, hints, daily rotation
+src/lib/engine/explore-types.ts  client-safe explorer shapes
 src/lib/storage.ts            localStorage and stats
 src/server/graph.ts           server-only cached graph snapshot + index
 src/server/game.ts            server-side rules: boards, guesses, hints, practice
+src/server/explore.ts         focused artist + neighbours for the explorer page
 src/db/schema.ts              Drizzle schema
 src/db/queries.ts             graph projection queries
 src/db/index.ts               lazy connection pool
@@ -225,6 +232,7 @@ scripts/seed.ts               curated JSON -> Postgres
 scripts/export.ts             Postgres -> private exports/
 scripts/import-graph.ts       ICM/AllMusic candidates -> Postgres
 scripts/resolve-identities.ts Wikidata / MusicBrainz identity resolution
+scripts/fetch-images.ts       Wikidata P18 portraits -> artists.image_url
 scripts/publish-graph.ts      select and publish the playable core
 scripts/verify-edges.ts       Wikipedia evidence -> verified edges
 scripts/check-data.mjs        curated snapshot validator
