@@ -44,6 +44,13 @@ export const artists = pgTable(
      * leaks half a graph into the game.
      */
     status: text("status").notNull().default("published"),
+    /**
+     * Portrait from Wikidata (P18), served as a Wikimedia Commons thumbnail.
+     * Null when the item has no image; the card falls back to a monogram.
+     */
+    imageUrl: text("image_url"),
+    /** Commons file page, for attribution. */
+    imagePage: text("image_page"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

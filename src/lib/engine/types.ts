@@ -17,6 +17,10 @@ export type Artist = {
   fame?: number;
   /** 0 = household name, 1 = effectively unknown. Set by `graph:score`. */
   obscurity?: number;
+  /** Wikidata portrait, hotlinked from Wikimedia Commons at a bounded width. */
+  imageUrl?: string;
+  /** Commons file page, used for attribution. */
+  imagePage?: string;
 };
 
 /** A directed edge. `from` is the influencer, `to` is the influenced. */

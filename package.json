@@ -19,6 +19,7 @@
     "graph:resolve": "tsx scripts/resolve-identities.ts",
     "graph:publish": "tsx scripts/publish-graph.ts",
     "graph:score": "tsx scripts/score-obscurity.ts",
+    "graph:images": "tsx scripts/fetch-images.ts",
     "graph:discover": "tsx scripts/discover-edges.ts",
     "graph:verify": "tsx scripts/verify-edges.ts"
   },

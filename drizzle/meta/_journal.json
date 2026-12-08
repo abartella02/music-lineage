@@ -29,6 +29,13 @@
       "when": 1796703093932,
       "tag": "0003_talented_deathstrike",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796735460562,
+      "tag": "0004_spotty_leech",
+      "breakpoints": true
     }
   ]
 }

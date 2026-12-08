@@ -551,6 +551,8 @@ async function main() {
       fame: meta.sitelinks,
       obscurity: 0.5,
       status: "candidate",
+      imageUrl: null,
+      imagePage: null,
       createdAt: new Date(),
     };
     byId.set(id, row);
