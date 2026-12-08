@@ -52,7 +52,7 @@ npm run check:db     # validate the live graph, identities and puzzles
 - Guess resolution, hints, practice pairs and the give-up route all run as **server actions**. The browser never receives the full graph — only the artists it has placed, the edges between them, and (after a give-up) the shortest route.
 - Daily progress, streaks, and results are stored in `localStorage`.
 - Practice mode generates random pairs with at least three links between them.
-- **Explore** (`/explore`) turns the graph into a skill tree: one artist card in focus, its ancestors and descendants as branch cards, and a trail you can rewind. Each card shows a portrait (Wikidata P18, cached as a Commons thumbnail URL), era, origin, genres and an obscurity pill. Like the game, the page only receives the focused card and its neighbours.
+- **Explore** (`/explore`) turns the graph into a traversable constellation: the focused artist sits in the centre, ancestors arc to the left on dashed edges, descendants to the right on solid edges, and clicking any node moves it into focus. A trail lets you rewind. Each card shows a portrait (Wikidata P18, cached as a Commons thumbnail URL), era, origin, genres and an obscurity pill. Like the game, the page only receives the focused card and its neighbours.
 
 ## Data
 
@@ -213,7 +213,7 @@ src/app/explore/page.tsx      server component: one focused artist plus its bran
 src/app/actions.ts            server actions: guess, hint, restore, route, practice
 src/app/layout.tsx            metadata and global shell
 src/components/Game.tsx       game state, input, persistence
-src/components/ExploreTree.tsx skill-tree explorer: focus card, branches, trail
+src/components/ExploreTree.tsx graph explorer: radial layout, focus card, trail
 src/components/ChainGraph.tsx influence web: force layout, arrows, drag, node detail
 src/components/WinDialog.tsx  result, share text, countdown
 src/components/HowToPlay.tsx  rules
