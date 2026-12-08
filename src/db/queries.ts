@@ -70,6 +70,7 @@ export async function queryGraph(): Promise<GraphData> {
     if (aliases?.length) artist.aliases = aliases;
     if (row.imageUrl) artist.imageUrl = row.imageUrl;
     if (row.imagePage) artist.imagePage = row.imagePage;
+    if (row.imageWidth) artist.imageWidth = row.imageWidth;
     return artist;
   });
 

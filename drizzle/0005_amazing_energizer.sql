@@ -1,0 +1,1 @@
+ALTER TABLE "artists" ADD COLUMN "image_width" integer;

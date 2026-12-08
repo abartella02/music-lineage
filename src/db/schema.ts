@@ -51,6 +51,8 @@ export const artists = pgTable(
     imageUrl: text("image_url"),
     /** Commons file page, for attribution. */
     imagePage: text("image_page"),
+    /** Width of the delivered thumbnail, used to drop visibly pixelated files. */
+    imageWidth: integer("image_width"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

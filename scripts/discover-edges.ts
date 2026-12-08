@@ -553,6 +553,7 @@ async function main() {
       status: "candidate",
       imageUrl: null,
       imagePage: null,
+      imageWidth: null,
       createdAt: new Date(),
     };
     byId.set(id, row);

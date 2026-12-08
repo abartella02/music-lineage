@@ -21,6 +21,8 @@ export type Artist = {
   imageUrl?: string;
   /** Commons file page, used for attribution. */
   imagePage?: string;
+  /** Delivered thumbnail width; low values are treated as low quality. */
+  imageWidth?: number;
 };
 
 /** A directed edge. `from` is the influencer, `to` is the influenced. */
