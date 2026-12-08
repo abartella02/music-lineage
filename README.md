@@ -74,7 +74,7 @@ src/data/puzzles.json     # { start, target } pairs, cycled by date
 Tables (`src/db/schema.ts`):
 
 ```
-artists               id, name, era, origin, fame, obscurity, status, image_url, image_page
+artists               id, name, era, origin, fame, obscurity, status, image_url, image_page, image_width
 artist_aliases        alias + normalized form, one row per alias
 artist_external_ids   allmusic | musicbrainz | wikidata | wikipedia keys
 genres                normalized genre names
@@ -155,7 +155,7 @@ npm run check:db
 - `graph:resolve` batch-resolves exact English labels through Wikidata, storing QIDs, MusicBrainz ids, English Wikipedia titles and sitelink counts (`fame`). If a label is missing, `--provider=wikipedia` looks names up as article titles instead, and `--provider=musicbrainz` is the slow exact-name fallback.
 - `graph:publish` selects the giant connected component, keeps one artist per normalized name, publishes the core and its edges, and repairs any puzzle pair that the larger graph made adjacent. Artists already published keep a 2,000-point head start, so the playable set turns over gradually; a famous act known only from Wikipedia discovery still replaces a much more obscure published artist.
 - `graph:score` recomputes the artist-level obscurity score used to keep practice pairs and suggestions guessable. `graph:publish` runs it automatically.
-- `graph:images` reads the Wikidata P18 claim and stores a bounded-width Commons thumbnail plus the file page for attribution; artists without one fall back to a generated monogram.
+- `graph:images` reads the Wikidata P18 claim, asks Commons for the real file width, retries through the English Wikipedia page image when the portrait is soft, and only stores images at least 450px wide (served as 800px thumbnails). Anything smaller falls back to a generated monogram so portraits never look pixelated.
 - `graph:verify` reads Wikipedia articles, stores per-edge citations with revision ids and quotes, and upgrades `dataset` edges to `verified`.
 - `graph:discover` mines Wikipedia influence and legacy sections for new artists and edges, inserting them as candidates and drafts with citations. See [Wikipedia section discovery](#wikipedia-section-discovery).
 
