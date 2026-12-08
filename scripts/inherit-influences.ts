@@ -66,11 +66,15 @@ async function main() {
   }
 
   const membersByBand = new Map<string, Membership[]>();
+  const bandIdsByArtist = new Map<string, Set<string>>();
   for (const row of membershipRows) {
     if (!byId.has(row.bandId) || !byId.has(row.memberId)) continue;
     const list = membersByBand.get(row.bandId) ?? [];
     list.push(row);
     membersByBand.set(row.bandId, list);
+    const bands = bandIdsByArtist.get(row.memberId) ?? new Set<string>();
+    bands.add(row.bandId);
+    bandIdsByArtist.set(row.memberId, bands);
   }
 
   const connected = (a: string, b: string): boolean =>
@@ -86,6 +90,7 @@ async function main() {
 
   let skippedExisting = 0;
   let skippedInternal = 0;
+  let skippedViaBand = 0;
   let candidates = 0;
   const samples: string[] = [];
   const created: Candidate[] = [];
@@ -112,6 +117,17 @@ async function main() {
         if (!byId.has(from) || byId.get(from)?.status !== "published") continue;
         if (connected(from, bandId)) {
           skippedExisting += 1;
+          continue;
+        }
+        // If the influencer's own band already reaches this band, the influence
+        // travelled with the band, not with the solo career. Lennon -> Queen is
+        // redundant when the Beatles already connect to Queen.
+        const fromBands = bandIdsByArtist.get(from);
+        if (
+          fromBands &&
+          [...fromBands].some((otherBand) => otherBand !== bandId && connected(otherBand, bandId))
+        ) {
+          skippedViaBand += 1;
           continue;
         }
         if (bandCandidates.some((candidate) => candidate.from === from)) continue;
@@ -149,7 +165,8 @@ async function main() {
   if (dryRun) {
     console.log(
       `Dry run: ${candidates} edges would be inferred ` +
-        `(${skippedExisting} already connected, ${skippedInternal} internal).`,
+        `(${skippedExisting} already connected, ${skippedInternal} internal, ` +
+        `${skippedViaBand} via their own band).`,
     );
     return;
   }
@@ -187,7 +204,8 @@ async function main() {
 
   console.log(
     `Inherited ${inserted} edges (${skippedExisting} already connected, ` +
-      `${skippedInternal} internal, capped at ${maxPerBand} per band).`,
+      `${skippedInternal} internal, ${skippedViaBand} via their own band, ` +
+      `capped at ${maxPerBand} per band).`,
   );
 
   async function attachEvidence(

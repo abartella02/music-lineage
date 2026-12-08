@@ -115,10 +115,11 @@ The rule is deliberately one-directional and narrow:
 
 - Only a member's own influences are carried **to the band**; a member's influence on others says nothing about the band.
 - Influences that came from **inside the same band** are skipped (that chemistry is already represented).
+- Influences from an artist whose **own band already reaches the target band** are skipped: `Lennon → Queen` adds nothing when the Beatles already connect to Queen.
 - Pairs the band is already connected to, in either direction, are left alone.
 - At most 30 inherited edges per band, ordered by the influencer's fame, to keep prolific line-ups from flooding the graph.
 
-Every inherited edge copies the evidence rows of the member edge and adds a Wikidata membership citation, so it is never uncited. Current build: 546 memberships across 377 bands produced 3,626 inferred edges.
+Every inherited edge copies the evidence rows of the member edge and adds a Wikidata membership citation, so it is never uncited. Current build: 546 memberships across 377 bands produced 3,418 inferred edges.
 
 ### Wikipedia section discovery
 
