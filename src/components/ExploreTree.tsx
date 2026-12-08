@@ -121,7 +121,7 @@ function placeNodes(
   if (!list.length || !size.w || !size.h) return [];
   const cx = size.w / 2;
   const cy = size.h / 2;
-  const rx = Math.max(210, Math.min(size.w * 0.46, size.w / 2 - 70));
+  const rx = Math.max(200, Math.min(size.w * 0.46, size.w / 2 - 140));
   const ry = Math.max(200, size.h * 0.42);
   const base = side === "left" ? 180 : 0;
   const step = list.length === 1 ? 0 : ARC_DEGREES / (list.length - 1);
@@ -408,14 +408,16 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                   disabled={pending}
                   aria-label={`Explore ${card.name}`}
                   title={`${card.name} · ${relation === "influencedBy" ? "ancestor" : "descendant"}`}
-                  className={`group absolute z-10 flex w-24 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1 transition disabled:opacity-40 ${
-                    active ? "scale-105" : ""
-                  } ${travelling === card.id ? "animate-glow rounded-2xl" : ""}`}
+                  className={`group absolute z-10 h-14 w-14 -translate-x-1/2 -translate-y-1/2 transition disabled:opacity-40 sm:h-16 sm:w-16 ${
+                    travelling === card.id ? "animate-glow rounded-full" : ""
+                  }`}
                   style={{ left: node.x, top: node.y }}
                 >
                   <span
-                    className={`relative h-14 w-14 overflow-hidden rounded-full border-2 transition sm:h-16 sm:w-16 ${
-                      active ? "border-ember/80" : "border-bone/20 group-hover:border-bone/40"
+                    className={`relative block h-full w-full overflow-hidden rounded-full border-2 transition ${
+                      active
+                        ? "scale-105 border-ember/80"
+                        : "border-bone/20 group-hover:border-bone/40"
                     }`}
                   >
                     <Portrait
@@ -428,9 +430,9 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                     />
                   </span>
                   <span
-                    className={`max-w-[108px] truncate text-center font-display text-[12px] leading-tight transition sm:text-[13px] ${
-                      active ? "text-bone" : "text-parchment/70"
-                    }`}
+                    className={`absolute top-1/2 max-w-[96px] -translate-y-1/2 truncate whitespace-nowrap rounded-md bg-coal/85 px-1.5 py-0.5 text-center font-display text-[12px] leading-tight shadow-sm transition ${
+                      relation === "influencedBy" ? "right-full mr-1.5" : "left-full ml-1.5"
+                    } ${active ? "text-bone" : "text-parchment/75"}`}
                   >
                     {card.name}
                   </span>
