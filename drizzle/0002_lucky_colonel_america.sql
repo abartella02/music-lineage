@@ -1,0 +1,1 @@
+ALTER TABLE "artists" ADD COLUMN "obscurity" real DEFAULT 0.5 NOT NULL;
