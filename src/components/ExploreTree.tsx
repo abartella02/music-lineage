@@ -143,7 +143,7 @@ function placeNodes(
   if (!list.length || !size.w || !size.h) return [];
   const cx = size.w / 2;
   const cy = size.h / 2;
-  const rx = Math.max(200, Math.min(size.w * 0.46, size.w / 2 - 148));
+  const rx = Math.max(200, Math.min(size.w * 0.46, size.w / 2 - 172));
   const ry = Math.max(200, size.h * 0.42);
   const base = side === "left" ? 180 : 0;
   const step = list.length === 1 ? 0 : ARC_DEGREES / (list.length - 1);
@@ -532,7 +532,11 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                   className={`group absolute z-10 flex -translate-y-1/2 items-center rounded-full border bg-coal/90 pr-2.5 shadow-card transition disabled:opacity-40 ${
                     active ? "border-ember/70" : "border-bone/20 hover:border-bone/40"
                   } ${travelling === card.id ? "animate-glow" : ""}`}
-                  style={{ left: node.x - NODE_HALF, top: node.y }}
+                  style={
+                    relation === "influencedBy"
+                      ? { right: size.w - node.x, top: node.y }
+                      : { left: node.x - NODE_HALF, top: node.y }
+                  }
                 >
                   <span
                     className={`relative h-10 w-10 shrink-0 overflow-hidden rounded-full transition ${
