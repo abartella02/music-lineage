@@ -13,6 +13,8 @@ const NODES_PER_SIDE = 10;
 const ARC_DEGREES = 140;
 /** Half the portrait size, used to anchor the pill's photo on the ring. */
 const NODE_HALF = 20;
+/** Half the capsule height: the centre of its rounded end cap. */
+const CAP_CENTER = 20.5;
 
 function initials(name: string): string {
   const words = name.replace(/^the\s+/i, "").trim().split(/\s+/).filter(Boolean);
@@ -534,7 +536,7 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                   } ${travelling === card.id ? "animate-glow" : ""}`}
                   style={
                     relation === "influencedBy"
-                      ? { right: size.w - node.x, top: node.y }
+                      ? { right: size.w - node.x - CAP_CENTER, top: node.y }
                       : { left: node.x - NODE_HALF, top: node.y }
                   }
                 >
