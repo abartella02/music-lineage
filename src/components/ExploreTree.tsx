@@ -19,6 +19,24 @@ function initials(name: string): string {
   return (first + second).toUpperCase();
 }
 
+/**
+ * Splits a long name into at most two balanced lines. Rendering explicit lines
+ * lets the pill size itself to the widest line instead of reserving the full
+ * wrap width while the browser breaks the text on its own.
+ */
+function splitName(name: string, maxChars = 13): string[] {
+  if (name.length <= maxChars || !name.includes(" ")) return [name];
+  const words = name.split(" ");
+  let best: { lines: string[]; score: number } | null = null;
+  for (let index = 1; index < words.length; index += 1) {
+    const first = words.slice(0, index).join(" ");
+    const second = words.slice(index).join(" ");
+    const score = Math.max(first.length, second.length);
+    if (!best || score < best.score) best = { lines: [first, second], score };
+  }
+  return best?.lines ?? [name];
+}
+
 /** Stable hue per artist so the monogram fallback is recognisable. */
 function hue(name: string): number {
   let value = 0;
@@ -425,16 +443,17 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                       className="h-full w-full object-cover"
                       monogramClassName="h-full w-full"
                     />
-                    <span
-                      className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full ring-2 ring-coal ${bucketDot(card.bucket)}`}
-                    />
                   </span>
                   <span
-                    className={`max-w-[100px] whitespace-normal px-2 text-left font-display text-[12px] leading-[1.15] transition ${
+                    className={`max-w-[104px] px-2 text-left font-display text-[12px] leading-[1.15] transition ${
                       active ? "text-bone" : "text-parchment/80"
                     }`}
                   >
-                    {card.name}
+                    {splitName(card.name).map((line) => (
+                      <span key={line} className="block whitespace-nowrap">
+                        {line}
+                      </span>
+                    ))}
                   </span>
                 </button>
               );
