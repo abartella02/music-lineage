@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useEffect } from "react";
+import { Box, CloseButton, Dialog as ChakraDialog, Portal, Text } from "@chakra-ui/react";
 
 type DialogProps = {
   open: boolean;
@@ -11,58 +11,85 @@ type DialogProps = {
   children: ReactNode;
 };
 
+/**
+ * Paper-surface dialog. Chakra owns the focus trap, escape handling and
+ * scroll lock, so the shell only supplies the broadsheet furniture.
+ */
 export default function Dialog({ open, onClose, title, eyebrow, children }: DialogProps) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previous;
-    };
-  }, [open, onClose]);
-
-  if (!open) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
+    <ChakraDialog.Root
+      open={open}
+      onOpenChange={(details) => {
+        if (!details.open) onClose();
+      }}
+      placement="center"
+      lazyMount
+      unmountOnExit
     >
-      <button
-        type="button"
-        aria-label="Close dialog"
-        onClick={onClose}
-        className="absolute inset-0 h-full w-full cursor-default bg-ink/80 backdrop-blur-sm"
-        tabIndex={-1}
-      />
-      <div className="animate-rise relative z-10 max-h-[90vh] w-full max-w-lg overflow-y-auto scrollbar-thin rounded-2xl border border-bone/15 bg-coal shadow-card">
-        <div className="flex items-start justify-between gap-4 border-b border-bone/10 px-6 pb-4 pt-5">
-          <div>
-            {eyebrow ? (
-              <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-ember">
-                {eyebrow}
-              </p>
-            ) : null}
-            <h2 className="mt-1 font-display text-3xl leading-none text-bone">{title}</h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-full border border-bone/15 px-2.5 py-1 font-mono text-xs text-parchment/70 transition hover:border-bone/40 hover:text-bone"
-            aria-label="Close"
+      <Portal>
+        <ChakraDialog.Backdrop
+          bg="rgba(27, 24, 19, 0.55)"
+          backdropFilter="blur(4px)"
+        />
+        <ChakraDialog.Positioner padding={4}>
+          <ChakraDialog.Content
+            w="full"
+            maxW="lg"
+            maxH="90vh"
+            overflowY="auto"
+            className="scrollbar-thin"
+            bg="paper.100"
+            border="1px solid"
+            borderColor="ink.900/30"
+            borderRadius="sm"
+            boxShadow="0 40px 90px -50px rgba(27, 24, 19, 0.9)"
+            p={0}
           >
-            ✕
-          </button>
-        </div>
-        <div className="px-6 py-5">{children}</div>
-      </div>
-    </div>
+            <Box
+              position="relative"
+              px={6}
+              pt={5}
+              pb={4}
+              borderBottom="3px double"
+              borderColor="ink.900/40"
+              bg="linear-gradient(180deg, rgba(253, 250, 243, 0.95), rgba(250, 246, 236, 0.7))"
+            >
+              {eyebrow ? (
+                <Text textStyle="eyebrow" color="rust.600">
+                  {eyebrow}
+                </Text>
+              ) : null}
+              <ChakraDialog.Title
+                mt={1}
+                fontFamily="heading"
+                fontWeight="normal"
+                fontSize="3xl"
+                lineHeight="1"
+                letterSpacing="-0.02em"
+                color="ink.900"
+              >
+                {title}
+              </ChakraDialog.Title>
+              <ChakraDialog.CloseTrigger asChild>
+                <CloseButton
+                  position="absolute"
+                  top={4}
+                  right={4}
+                  size="sm"
+                  borderRadius="full"
+                  border="1px solid"
+                  borderColor="ink.900/20"
+                  color="ink.600"
+                  _hover={{ borderColor: "ink.900", color: "ink.900", bg: "ink.900/6" }}
+                />
+              </ChakraDialog.CloseTrigger>
+            </Box>
+            <ChakraDialog.Body px={6} py={5}>
+              {children}
+            </ChakraDialog.Body>
+          </ChakraDialog.Content>
+        </ChakraDialog.Positioner>
+      </Portal>
+    </ChakraDialog.Root>
   );
 }

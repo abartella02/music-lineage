@@ -2,7 +2,21 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import Link from "next/link";
+import NextLink from "next/link";
+import {
+  Box,
+  Button,
+  Flex,
+  Heading,
+  HStack,
+  Input,
+  Link as ChakraLink,
+  Spacer,
+  Stack,
+  Text,
+  Wrap,
+  chakra,
+} from "@chakra-ui/react";
 import {
   newPracticeBoardAction,
   playerStatsAction,
@@ -46,13 +60,37 @@ export type DailyProps = {
 
 const MAX_HINTS = 3;
 
-/**
- * Difficulty colours. Idle pills stay muted; the true colour appears on hover
- * and stays on the selected pill. Full class strings so Tailwind keeps them.
- */
 function makeSession(board: BoardState, number: number | null): Session {
   return { number, board, hints: 0, gaveUp: false };
 }
+
+const headerAction = {
+  display: "inline-flex",
+  alignItems: "center",
+  px: 3,
+  py: 1.5,
+  border: "1px solid",
+  borderColor: "ink.900/25",
+  borderRadius: "full",
+  bg: "transparent",
+  color: "ink.700",
+  fontFamily: "mono",
+  fontSize: "9px",
+  fontWeight: "500",
+  textTransform: "uppercase",
+  letterSpacing: "0.16em",
+  transition: "all 0.18s ease",
+  _hover: { borderColor: "ink.900", bg: "ink.900", color: "paper.50" },
+} as const;
+
+const railKicker = {
+  fontFamily: "mono",
+  fontSize: "9px",
+  fontWeight: "500",
+  letterSpacing: "0.22em",
+  textTransform: "uppercase",
+  color: "ink.500",
+} as const;
 
 export default function Game(props: DailyProps) {
   const { setup } = props;
@@ -365,342 +403,755 @@ export default function Game(props: DailyProps) {
   const hintsLeft = Math.max(0, MAX_HINTS - session.hints);
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="border-b border-bone/10">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
+    <Box minH="100vh" bg="transparent" color="ink.900">
+      <Box
+        as="header"
+        position="sticky"
+        top={0}
+        zIndex={20}
+        borderBottom="1px solid"
+        borderColor="ink.900/20"
+        bg="rgba(250, 246, 236, 0.88)"
+        backdropFilter="blur(8px)"
+      >
+        <Flex
+          mx="auto"
+          w="full"
+          maxW="1280px"
+          px={{ base: 4, md: 8 }}
+          py={{ base: 3, md: 4 }}
+          align="center"
+          gap={{ base: 3, md: 5 }}
+          wrap="wrap"
+        >
+          <Flex minW={0} align="center" gap={3}>
             <Logo />
-            <div>
-              <h1 className="font-display text-2xl leading-none tracking-tight text-bone">
+            <Box>
+              <Heading
+                as="h1"
+                fontFamily="heading"
+                fontWeight="normal"
+                fontSize={{ base: "2xl", md: "3xl" }}
+                lineHeight="0.9"
+                letterSpacing="-0.02em"
+                color="ink.900"
+              >
                 Lineage
-              </h1>
-              <p className="mt-1 whitespace-nowrap font-mono text-[8px] uppercase tracking-[0.22em] text-parchment/45 sm:text-[9px] sm:tracking-[0.32em]">
-                Daily influence chain
-              </p>
-            </div>
-          </div>
-          <div className="ml-auto flex items-center gap-2">
-            <button
-              type="button"
+              </Heading>
+              <Text
+                mt={1.5}
+                fontFamily="mono"
+                fontSize={{ base: "8px", sm: "9px" }}
+                letterSpacing={{ base: "0.2em", sm: "0.3em" }}
+                textTransform="uppercase"
+                color="ink.500"
+                whiteSpace="nowrap"
+              >
+                The daily influence chain
+              </Text>
+            </Box>
+          </Flex>
+          <Spacer />
+          <HStack gap={2}>
+            <ChakraLink asChild {...headerAction}>
+              <NextLink href="/explore">Explore the tree</NextLink>
+            </ChakraLink>
+            <Button {...headerAction} onClick={() => setShowHelp(true)} display={{ base: "none", sm: "inline-flex" }}>
+              How to play
+            </Button>
+          </HStack>
+        </Flex>
+      </Box>
+
+      <Box
+        as="main"
+        mx="auto"
+        w="full"
+        maxW="1280px"
+        px={{ base: 4, md: 8 }}
+        pb={20}
+        pt={{ base: 5, md: 7 }}
+      >
+        <Box
+          display="grid"
+          gridTemplateColumns={{ base: "minmax(0, 1fr)", lg: "248px minmax(0, 1fr) 280px" }}
+          gap={{ base: 6, lg: 8 }}
+          alignItems="start"
+        >
+          {/* ---------------------------------------------------------------- */}
+          {/* Left rail                                                       */}
+          {/* ---------------------------------------------------------------- */}
+          <Box as="aside" display="flex" flexDirection="column" gap={5}>
+            <Box borderTop="3px double" borderBottom="1px solid" borderColor="ink.900/35" py={4}>
+              <Text textStyle="eyebrow" color="rust.600">
+                {mode === "practice" ? "Practice pair" : `Daily No. ${session.number ?? "—"}`}
+              </Text>
+              <Text mt={1} textStyle="stat" color="ink.500">
+                {mode === "practice" ? "Random pair · no streak" : setup.dateLabel}
+              </Text>
+
+              <Flex mt={4} borderTop="1px solid" borderColor="ink.900/15" pt={3}>
+                <Box flex={1} borderRight="1px solid" borderColor="ink.900/15">
+                  <Text textStyle="label" color="ink.500">
+                    Moves
+                  </Text>
+                  <Text fontFamily="heading" fontSize="3xl" lineHeight="1" mt={1}>
+                    {session.board.moves.length}
+                  </Text>
+                </Box>
+                <Box pl={4}>
+                  <Text textStyle="label" color="ink.500">
+                    Par
+                  </Text>
+                  <Text fontFamily="heading" fontSize="3xl" lineHeight="1" mt={1} color="ink.600">
+                    {session.board.par}
+                  </Text>
+                </Box>
+              </Flex>
+            </Box>
+
+            <Box>
+              <Text {...railKicker} mb={2}>
+                Mode
+              </Text>
+              <Flex border="1px solid" borderColor="ink.900/30" p="2px" gap="2px">
+                <Button
+                  flex={1}
+                  size="xs"
+                  variant="ghost"
+                  borderRadius={0}
+                  fontFamily="mono"
+                  fontSize="9px"
+                  letterSpacing="0.16em"
+                  textTransform="uppercase"
+                  aria-pressed={mode === "daily"}
+                  onClick={() => void switchMode("daily")}
+                  bg={mode === "daily" ? "ink.900" : "transparent"}
+                  color={mode === "daily" ? "paper.50" : "ink.600"}
+                  _hover={{ bg: mode === "daily" ? "ink.900" : "ink.900/8", color: mode === "daily" ? "paper.50" : "ink.900" }}
+                >
+                  Daily
+                </Button>
+                <Button
+                  flex={1}
+                  size="xs"
+                  variant="ghost"
+                  borderRadius={0}
+                  fontFamily="mono"
+                  fontSize="9px"
+                  letterSpacing="0.16em"
+                  textTransform="uppercase"
+                  aria-pressed={mode === "practice"}
+                  onClick={() => void switchMode("practice")}
+                  bg={mode === "practice" ? "ink.900" : "transparent"}
+                  color={mode === "practice" ? "paper.50" : "ink.600"}
+                  _hover={{ bg: mode === "practice" ? "ink.900" : "ink.900/8", color: mode === "practice" ? "paper.50" : "ink.900" }}
+                >
+                  Practice
+                </Button>
+              </Flex>
+            </Box>
+
+            {mode === "practice" ? (
+              <Box>
+                <Text {...railKicker} mb={2}>
+                  Difficulty
+                </Text>
+                <Wrap gap={1.5}>
+                  {PRACTICE_BUCKET_IDS.map((id) => {
+                    const tone = BUCKET_TONES[id];
+                    const active = bucket === id;
+                    return (
+                      <Button
+                        key={id}
+                        type="button"
+                        size="xs"
+                        variant="outline"
+                        onClick={() => void chooseBucket(id)}
+                        disabled={pending}
+                        aria-pressed={active}
+                        borderRadius="full"
+                        px={2.5}
+                        fontFamily="mono"
+                        fontSize="8px"
+                        fontWeight="500"
+                        letterSpacing="0.13em"
+                        textTransform="uppercase"
+                        borderColor={active ? tone.border : "ink.900/15"}
+                        bg={active ? tone.bg : "transparent"}
+                        color={active ? tone.ink : "ink.500"}
+                        _hover={{ borderColor: tone.border, color: tone.ink, bg: tone.bg }}
+                      >
+                        {PRACTICE_BUCKET_LABELS[id]}
+                      </Button>
+                    );
+                  })}
+                </Wrap>
+                {!finished ? (
+                  <Button
+                    mt={3}
+                    size="xs"
+                    variant="ghost"
+                    px={0}
+                    fontFamily="mono"
+                    fontSize="9px"
+                    letterSpacing="0.16em"
+                    textTransform="uppercase"
+                    color="ink.500"
+                    _hover={{ color: "rust.600", bg: "transparent" }}
+                    onClick={() => void startPractice()}
+                    disabled={pending}
+                  >
+                    New pair ↻
+                  </Button>
+                ) : null}
+              </Box>
+            ) : null}
+
+            <Box borderTop="1px solid" borderColor="ink.900/15" pt={4}>
+              <Text {...railKicker} mb={2}>
+                This sitting
+              </Text>
+              {stats ? (
+                <Stack gap={1.5}>
+                  <Flex justify="space-between" gap={3}>
+                    <Text textStyle="label" color="ink.500">
+                      Streak
+                    </Text>
+                    <Text textStyle="stat" color="ink.900">
+                      {stats.streak}
+                    </Text>
+                  </Flex>
+                  <Flex justify="space-between" gap={3}>
+                    <Text textStyle="label" color="ink.500">
+                      Solved
+                    </Text>
+                    <Text textStyle="stat" color="ink.900">
+                      {stats.solved}
+                    </Text>
+                  </Flex>
+                  <Flex justify="space-between" gap={3}>
+                    <Text textStyle="label" color="ink.500">
+                      Best
+                    </Text>
+                    <Text textStyle="stat" color="ink.900">
+                      {stats.maxStreak}
+                    </Text>
+                  </Flex>
+                </Stack>
+              ) : (
+                <Text textStyle="label" color="ink.400">
+                  No streak yet
+                </Text>
+              )}
+            </Box>
+
+            <Button
+              alignSelf="flex-start"
+              px={4}
+              variant="outline"
+              borderColor="ink.900/35"
+              bg="paper.50"
+              boxShadow="0 1px 0 rgba(255, 255, 255, 0.7) inset"
+              borderRadius="full"
+              fontFamily="mono"
+              fontSize="9px"
+              letterSpacing="0.16em"
+              textTransform="uppercase"
+              color="ink.800"
+              _hover={{ borderColor: "ink.900", bg: "ink.900", color: "paper.50" }}
               onClick={() => setShowHelp(true)}
-              className="hidden rounded-full border border-bone/15 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/70 transition hover:border-bone/35 hover:text-bone sm:block"
             >
               How to play
-            </button>
-            <Link
-              href="/explore"
-              className="rounded-full border border-bone/15 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/70 transition hover:border-bone/35 hover:text-bone"
+            </Button>
+          </Box>
+
+          {/* ---------------------------------------------------------------- */}
+          {/* Centre: the broadsheet board                                     */}
+          {/* ---------------------------------------------------------------- */}
+          <Box as="section" minW={0} aria-label="Puzzle board">
+            <Box
+              bg="paper.50"
+              border="1px solid"
+              borderColor="ink.900/25"
+              borderRadius="2px"
+              boxShadow="card"
+              overflow="hidden"
             >
-              Explore
-            </Link>
-            <div className="flex rounded-full border border-bone/15 p-0.5">
-              <button
-                type="button"
-                onClick={() => void switchMode("daily")}
-                className={`rounded-full px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] transition ${
-                  mode === "daily" ? "bg-bone text-ink" : "text-parchment/60 hover:text-bone"
-                }`}
+              <Box
+                px={{ base: 4, md: 6 }}
+                pt={5}
+                pb={4}
+                borderBottom="3px double"
+                borderColor="ink.900/40"
+                bg="linear-gradient(180deg, rgba(253, 250, 243, 0.9), rgba(250, 246, 236, 0.65))"
               >
-                Daily
-              </button>
-              <button
-                type="button"
-                onClick={() => void switchMode("practice")}
-                className={`rounded-full px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] transition ${
-                  mode === "practice" ? "bg-bone text-ink" : "text-parchment/60 hover:text-bone"
-                }`}
-              >
-                Practice
-              </button>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-20 pt-5 sm:px-6">
-        <div className="mb-4 flex items-end justify-between gap-4">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-ember">
-              {mode === "practice" ? "Practice pair" : `Daily #${session.number ?? "—"}`}
-            </p>
-            <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.18em] text-parchment/40">
-              {mode === "practice" ? "No streak · no wait" : setup.dateLabel}
-            </p>
-          </div>
-          <div className="text-right font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/50">
-            <p>
-              <span className="text-bone">{session.board.moves.length}</span>{" "}
-              {session.board.moves.length === 1 ? "move" : "moves"}
-            </p>
-            <p className="mt-1">
-              par <span className="text-bone/80">{session.board.par}</span>
-            </p>
-          </div>
-        </div>
-
-        {mode === "practice" ? (
-          <div className="mb-3 flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 font-mono text-[9px] uppercase tracking-[0.22em] text-parchment/35">
-              Difficulty
-            </span>
-            {PRACTICE_BUCKET_IDS.map((id) => {
-              const tone = BUCKET_TONES[id];
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => void chooseBucket(id)}
-                  disabled={pending}
-                  aria-pressed={bucket === id}
-                  className={`rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.16em] transition disabled:opacity-40 ${
-                    bucket === id
-                      ? tone.active
-                      : `border-bone/10 text-parchment/45 ${tone.hover}`
-                  }`}
+                <Flex justify="space-between" align="baseline" gap={3} wrap="wrap">
+                  <Text textStyle="eyebrow" color="rust.600">
+                    The influence chain
+                  </Text>
+                  <Text textStyle="label" color="ink.500">
+                    {mode === "practice" ? "Practice pair" : setup.dateLabel}
+                  </Text>
+                </Flex>
+                <Heading
+                  as="h2"
+                  mt={3}
+                  textAlign="center"
+                  fontFamily="heading"
+                  fontWeight="normal"
+                  fontSize={{ base: "2xl", sm: "3xl", md: "4xl" }}
+                  lineHeight="1.05"
+                  letterSpacing="-0.025em"
                 >
-                  {PRACTICE_BUCKET_LABELS[id]}
-                </button>
-              );
-            })}
-          </div>
-        ) : null}
+                  <Box as="span">{session.board.start.name}</Box>
+                  <Box
+                    as="span"
+                    mx={2}
+                    color="rust.500"
+                    fontFamily="mono"
+                    fontSize="0.5em"
+                    verticalAlign="middle"
+                  >
+                    →
+                  </Box>
+                  <Box as="span">{session.board.target.name}</Box>
+                </Heading>
+                <Text mt={2} textAlign="center" textStyle="label" color="ink.500">
+                  {session.board.moves.length} {session.board.moves.length === 1 ? "move" : "moves"} · par{" "}
+                  {session.board.par} · {mode === "practice" ? "no streak" : "one puzzle a day"}
+                </Text>
+              </Box>
 
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-y border-bone/10 py-3">
-          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-parchment/50">
-            {finished ? (
-              <span className={solved ? "text-acid" : "text-ember"}>
-                {solved ? "Chain closed" : "Route revealed"}
-              </span>
-            ) : (
-              "Link to any name already placed"
-            )}
-          </p>
-          <div className="flex items-center gap-2">
-            {mode === "practice" && !finished ? (
-              <button
-                type="button"
-                onClick={() => void startPractice()}
-                disabled={pending}
-                className="rounded-full px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-parchment/35 transition hover:text-bone disabled:opacity-35"
-              >
-                New pair
-              </button>
-            ) : null}
+              <Box px={{ base: 3, md: 5 }} py={{ base: 3, md: 4 }}>
+                <ChainGraph
+                  start={session.board.start}
+                  target={session.board.target}
+                  moves={session.board.moves}
+                  edges={session.board.edges}
+                  solved={solved}
+                  winPath={winPath}
+                />
+
+                <Flex
+                  mt={3}
+                  pt={3}
+                  borderTop="1px solid"
+                  borderColor="ink.900/15"
+                  justify="space-between"
+                  align="center"
+                  gap={2}
+                  wrap="wrap"
+                >
+                  <Text
+                    textStyle="label"
+                    color={finished ? (solved ? "moss.600" : "rust.600") : "ink.500"}
+                  >
+                    {finished
+                      ? solved
+                        ? "Chain closed"
+                        : "Route revealed"
+                      : "Link to any name already placed"}
+                  </Text>
+                  <Text textStyle="label" color="ink.400">
+                    Drag a bubble to rearrange
+                  </Text>
+                </Flex>
+              </Box>
+            </Box>
+
+            <Box mt={4}>
+              {finished ? (
+                <Flex
+                  flexDir={{ base: "column", sm: "row" }}
+                  align={{ base: "stretch", sm: "center" }}
+                  justify="space-between"
+                  gap={3}
+                  bg="paper.50"
+                  border="1px solid"
+                  borderColor="ink.900/20"
+                  boxShadow="rail"
+                  px={4}
+                  py={3.5}
+                >
+                  <Box>
+                    <Text fontFamily="heading" fontSize="xl" lineHeight="1.15">
+                      {solved ? "Connected." : "The route, revealed."}
+                    </Text>
+                    <Text mt={1} textStyle="label" color="ink.500">
+                      {solved
+                        ? `${session.board.moves.length} ${
+                            session.board.moves.length === 1 ? "move" : "moves"
+                          }${session.board.moves.length <= session.board.par ? " — a perfect line." : "."}`
+                        : "Try another pair when you are ready."}
+                    </Text>
+                  </Box>
+                  <HStack gap={2}>
+                    <Button
+                      onClick={() => void openResult()}
+                      disabled={pending}
+                      size="sm"
+                      borderRadius="full"
+                      bg="ink.900"
+                      color="paper.50"
+                      fontFamily="mono"
+                      fontSize="9px"
+                      letterSpacing="0.16em"
+                      textTransform="uppercase"
+                      _hover={{ bg: "rust.600" }}
+                    >
+                      Result
+                    </Button>
+                    <Button
+                      onClick={() => void startPractice()}
+                      disabled={pending}
+                      size="sm"
+                      variant="outline"
+                      borderColor="ink.900/25"
+                      borderRadius="full"
+                      fontFamily="mono"
+                      fontSize="9px"
+                      letterSpacing="0.16em"
+                      textTransform="uppercase"
+                      color="ink.700"
+                      _hover={{ borderColor: "ink.900", bg: "ink.900/6" }}
+                    >
+                      New pair
+                    </Button>
+                  </HStack>
+                </Flex>
+              ) : (
+                <chakra.form
+                  onSubmit={onSubmit}
+                  bg="paper.50"
+                  border="1px solid"
+                  borderColor="ink.900/25"
+                  boxShadow="card"
+                  p={2}
+                >
+                  <Flex align="stretch" gap={2}>
+                    <Input
+                      ref={inputRef}
+                      value={value}
+                      onChange={(event) => {
+                        setValue(event.target.value);
+                        if (error) setError(null);
+                        if (suggestions.length) setSuggestions([]);
+                      }}
+                      placeholder="Add an artist…"
+                      aria-label="Add an artist"
+                      autoComplete="off"
+                      autoCapitalize="off"
+                      spellCheck={false}
+                      readOnly={pending}
+                      border="none"
+                      bg="transparent"
+                      px={3}
+                      py={3}
+                      fontFamily="body"
+                      fontSize="md"
+                      color="ink.900"
+                      _placeholder={{ color: "ink.400" }}
+                      _focus={{ outline: "none", boxShadow: "none" }}
+                      _focusVisible={{ outline: "none", boxShadow: "none" }}
+                    />
+                    <Button
+                      type="submit"
+                      disabled={pending}
+                      px={5}
+                      py={3}
+                      borderRadius="full"
+                      bg="ink.900"
+                      color="paper.50"
+                      fontFamily="mono"
+                      fontSize="9px"
+                      letterSpacing="0.16em"
+                      textTransform="uppercase"
+                      _hover={{ bg: "rust.600" }}
+                    >
+                      {pending ? "Linking…" : "Link"}
+                    </Button>
+                  </Flex>
+                  <Box aria-live="polite">
+                    {error ? (
+                      <Box px={3} pb={2} pt={1}>
+                        <Text fontSize="12px" lineHeight="1.6" color="rust.600">
+                          {error}
+                        </Text>
+                        {suggestions.length ? (
+                          <Wrap mt={2} gap={2} align="center">
+                            <Text textStyle="label" color="ink.500">
+                              Did you mean
+                            </Text>
+                            {suggestions.map((artist) => (
+                              <Button
+                                key={artist.id}
+                                type="button"
+                                size="xs"
+                                variant="outline"
+                                borderRadius="full"
+                                borderColor="ink.900/20"
+                                fontFamily="mono"
+                                fontSize="9px"
+                                px={2.5}
+                                color="ink.700"
+                                _hover={{ borderColor: "rust.500", color: "rust.600", bg: "rust.50" }}
+                                onClick={() => {
+                                  setValue(artist.name);
+                                  setError(null);
+                                  setSuggestions([]);
+                                  inputRef.current?.focus();
+                                }}
+                              >
+                                {artist.name}
+                              </Button>
+                            ))}
+                          </Wrap>
+                        ) : null}
+                      </Box>
+                    ) : null}
+                  </Box>
+                </chakra.form>
+              )}
+            </Box>
+          </Box>
+
+          {/* ---------------------------------------------------------------- */}
+          {/* Right rail                                                      */}
+          {/* ---------------------------------------------------------------- */}
+          <Box as="aside" display="flex" flexDirection="column" gap={5}>
             {!finished ? (
-              <>
-                <button
-                  type="button"
+              <Box borderTop="3px double" borderColor="ink.900/40" pt={4}>
+                <Flex justify="space-between" align="baseline" gap={2}>
+                  <Text textStyle="eyebrow" color="ink.900">
+                    Hints
+                  </Text>
+                  <Text textStyle="label" color="ink.500">
+                    {hintsLeft} left
+                  </Text>
+                </Flex>
+
+                <Button
+                  mt={3}
+                  w="full"
+                  variant="outline"
+                  borderColor="rust.500/45"
+                  bg="paper.50"
+                  boxShadow="0 1px 0 rgba(255, 255, 255, 0.7) inset"
+                  borderRadius="full"
+                  fontFamily="mono"
+                  fontSize="9px"
+                  letterSpacing="0.16em"
+                  textTransform="uppercase"
+                  color="rust.700"
+                  _hover={{ borderColor: "rust.500", color: "rust.700", bg: "rust.50" }}
                   onClick={() => void takeHint()}
                   disabled={hintsLeft === 0 || pending}
-                  className="rounded-full border border-bone/15 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-parchment/70 transition hover:border-ember/50 hover:text-ember disabled:cursor-not-allowed disabled:opacity-35"
                 >
-                  Hint · {hintsLeft} left
-                </button>
+                  {pending ? "Consulting…" : "Request a hint"}
+                </Button>
+
+              {hints.length ? (
+                <Stack mt={3} gap={2}>
+                  {hints.map((hint) => (
+                    <Box
+                      key={hint.id}
+                      role="status"
+                      className="animate-rise"
+                      borderLeft="3px solid"
+                      borderColor="rust.500"
+                      bg="rust.50"
+                      px={3}
+                      py={2.5}
+                    >
+                      <Text as="span" fontSize="13px" lineHeight="1.6" color="ink.700">
+                        Try{" "}
+                        <Button
+                          variant="plain"
+                          p={0}
+                          h="auto"
+                          minW={0}
+                          fontFamily="body"
+                          fontSize="13px"
+                          fontWeight="600"
+                          color="ink.900"
+                          textDecoration="underline"
+                          textDecorationColor="rgba(180, 85, 45, 0.5)"
+                          textUnderlineOffset="2px"
+                          onClick={() => {
+                            setValue(hint.name);
+                            setError(null);
+                            setSuggestions([]);
+                            inputRef.current?.focus();
+                          }}
+                        >
+                          {hint.name}
+                        </Button>
+                        . It sits on a real path toward {session.board.target.name}.
+                      </Text>
+                    </Box>
+                  ))}
+                </Stack>
+              ) : (
+                <Text mt={3} fontSize="13px" lineHeight="1.6" color="ink.500">
+                  Three per puzzle. A hint names a real next step — not necessarily the shortest
+                  one.
+                </Text>
+              )}
+              </Box>
+            ) : null}
+
+            {!finished ? (
+              <Box borderTop="1px solid" borderColor="ink.900/15" pt={4}>
+                <Text textStyle="eyebrow" color="ink.500">
+                  Stuck?
+                </Text>
                 {confirmGiveUp ? (
-                  <span className="flex items-center gap-1">
-                    <button
-                      type="button"
+                  <Stack mt={3} gap={2}>
+                    <Button
+                      w="full"
+                      variant="outline"
+                      borderColor="rust.500/50"
+                      borderRadius="full"
+                      fontFamily="mono"
+                      fontSize="9px"
+                      letterSpacing="0.16em"
+                      textTransform="uppercase"
+                      color="rust.600"
+                      _hover={{ bg: "rust.50" }}
                       onClick={() => void giveUp()}
                       disabled={pending}
-                      className="rounded-full border border-rust/50 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-rust transition hover:bg-rust/10 disabled:opacity-35"
                     >
-                      {pending ? "Loading…" : "Show route"}
-                    </button>
-                    <button
-                      type="button"
+                      {pending ? "Loading…" : "Show the route"}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      fontFamily="mono"
+                      fontSize="9px"
+                      letterSpacing="0.16em"
+                      textTransform="uppercase"
+                      color="ink.500"
                       onClick={() => setConfirmGiveUp(false)}
-                      className="px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-parchment/50 hover:text-bone"
                     >
                       Cancel
-                    </button>
-                  </span>
+                    </Button>
+                  </Stack>
                 ) : (
-                  <button
-                    type="button"
+                  <Button
+                    mt={2}
+                    variant="ghost"
+                    px={0}
+                    fontFamily="mono"
+                    fontSize="9px"
+                    letterSpacing="0.16em"
+                    textTransform="uppercase"
+                    color="ink.500"
+                    _hover={{ color: "rust.600", bg: "transparent" }}
                     onClick={() => setConfirmGiveUp(true)}
                     disabled={pending}
-                    className="rounded-full px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-parchment/35 transition hover:text-rust disabled:opacity-35"
                   >
-                    Give up
-                  </button>
+                    Give up →
+                  </Button>
                 )}
-              </>
+              </Box>
             ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => void openResult()}
-                  disabled={pending}
-                  className="rounded-full border border-bone/20 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-bone transition hover:bg-ash disabled:opacity-35"
-                >
-                  View result
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void startPractice()}
-                  disabled={pending}
-                  className="rounded-full px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-parchment/50 transition hover:text-bone disabled:opacity-35"
-                >
-                  New pair
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-
-        {!finished && hints.length ? (
-          <div className="mt-4 space-y-2">
-            {hints.map((hint) => (
-              <div
-                key={hint.id}
-                role="status"
-                className="animate-rise rounded-xl border border-ember/25 bg-ember/[0.06] px-4 py-3 text-sm text-parchment/80"
-              >
-                <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ember">
-                  Hint
-                </span>{" "}
-                Try{" "}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setValue(hint.name);
-                    setError(null);
-                    setSuggestions([]);
-                    inputRef.current?.focus();
-                  }}
-                  className="font-semibold text-bone underline decoration-ember/50 underline-offset-2 hover:text-ember"
-                >
-                  {hint.name}
-                </button>
-                . It sits on a real path toward {session.board.target.name}.
-              </div>
-            ))}
-          </div>
-        ) : null}
-
-        <ChainGraph
-          start={session.board.start}
-          target={session.board.target}
-          moves={session.board.moves}
-          edges={session.board.edges}
-          solved={solved}
-          winPath={winPath}
-        />
-
-        <div className="mt-5">
-          {finished ? (
-            <div className="flex flex-col items-center justify-between gap-3 rounded-2xl border border-bone/15 bg-coal/95 px-4 py-3 shadow-card backdrop-blur sm:flex-row">
-              <p className="text-sm text-parchment/70">
-                {solved ? (
-                  <>
-                    <span className="font-semibold text-acid">Connected.</span>{" "}
-                    {session.board.moves.length}{" "}
-                    {session.board.moves.length === 1 ? "move" : "moves"}
-                    {session.board.moves.length <= session.board.par ? " — a perfect line." : "."}
-                  </>
-                ) : (
-                  <>
-                    <span className="font-semibold text-ember">Route revealed.</span> Try another
-                    pair when you are ready.
-                  </>
-                )}
-              </p>
-              <div className="flex w-full gap-2 sm:w-auto">
-                <button
-                  type="button"
-                  onClick={() => void openResult()}
-                  disabled={pending}
-                  className="flex-1 rounded-xl bg-bone px-4 py-2.5 text-sm font-semibold text-ink transition hover:bg-parchment sm:flex-none"
-                >
+              <Box borderTop="3px double" borderColor="ink.900/40" pt={4}>
+                <Text textStyle="eyebrow" color="ink.500">
                   Result
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void startPractice()}
+                </Text>
+                <Button
+                  mt={3}
+                  w="full"
+                  bg="ink.900"
+                  color="paper.50"
+                  borderRadius="full"
+                  fontFamily="mono"
+                  fontSize="9px"
+                  letterSpacing="0.16em"
+                  textTransform="uppercase"
+                  _hover={{ bg: "rust.600" }}
+                  onClick={() => void openResult()}
                   disabled={pending}
-                  className="flex-1 rounded-xl border border-bone/15 px-4 py-2.5 text-sm text-bone transition hover:bg-ash sm:flex-none"
                 >
-                  New pair
-                </button>
-              </div>
-            </div>
-          ) : (
-            <form
-              onSubmit={onSubmit}
-              className="rounded-2xl border border-bone/15 bg-coal/95 p-2 shadow-card backdrop-blur"
-            >
-              <div className="flex items-stretch gap-2">
-                <input
-                  ref={inputRef}
-                  value={value}
-                  onChange={(event) => {
-                    setValue(event.target.value);
-                    if (error) setError(null);
-                    if (suggestions.length) setSuggestions([]);
-                  }}
-                  placeholder="Add an artist…"
-                  aria-label="Add an artist"
-                  autoComplete="off"
-                  autoCapitalize="off"
-                  spellCheck={false}
-                  readOnly={pending}
-                  className="min-w-0 flex-1 rounded-xl bg-transparent px-3 py-3 text-base text-bone outline-none ring-0 read-only:opacity-50"
-                />
-                <button
-                  type="submit"
-                  disabled={pending}
-                  className="rounded-xl bg-bone px-5 py-3 text-sm font-semibold text-ink transition hover:bg-parchment disabled:opacity-50"
-                >
-                  {pending ? "Linking…" : "Link"}
-                </button>
-              </div>
-              <div aria-live="polite">
-                {error ? (
-                  <div className="px-3 pb-2 pt-1">
-                    <p className="text-[12px] leading-relaxed text-rust">{error}</p>
-                    {suggestions.length ? (
-                      <div className="mt-2 flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/40">
-                          Did you mean
-                        </span>
-                        {suggestions.map((artist) => (
-                          <button
-                            key={artist.id}
-                            type="button"
-                            onClick={() => {
-                              setValue(artist.name);
-                              setError(null);
-                              setSuggestions([]);
-                              inputRef.current?.focus();
-                            }}
-                            className="rounded-full border border-bone/15 px-2.5 py-1 text-[11px] text-parchment/80 transition hover:border-ember/40 hover:text-bone"
-                          >
-                            {artist.name}
-                          </button>
-                        ))}
-                      </div>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
-            </form>
-          )}
-        </div>
+                  View the card
+                </Button>
+              </Box>
+            )}
 
-        <footer className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-bone/10 pt-4 font-mono text-[9px] uppercase tracking-[0.18em] text-parchment/30">
-          <span>
-            {setup.artistCount.toLocaleString("en-US")} artists · documented & dataset links
-          </span>
-          <button
-            type="button"
+            <Box borderTop="1px solid" borderColor="ink.900/15" pt={4}>
+              <Text textStyle="eyebrow" color="ink.500">
+                How it works
+              </Text>
+              <Text mt={2} fontSize="13px" lineHeight="1.65" color="ink.600">
+                Add an artist who shares a documented influence link with anyone already on the
+                board. Links count in either direction; when the two corners meet, the chain closes.
+              </Text>
+              <Button
+                mt={2}
+                variant="ghost"
+                px={0}
+                fontFamily="mono"
+                fontSize="9px"
+                letterSpacing="0.16em"
+                textTransform="uppercase"
+                color="rust.600"
+                _hover={{ color: "rust.700", bg: "transparent" }}
+                onClick={() => setShowHelp(true)}
+              >
+                Read the full rules →
+              </Button>
+            </Box>
+
+            <Text
+              borderTop="1px solid"
+              borderColor="ink.900/15"
+              pt={4}
+              textStyle="label"
+              color="ink.400"
+              lineHeight="1.7"
+            >
+              {setup.artistCount.toLocaleString("en-US")} artists · documented &amp; dataset links
+            </Text>
+          </Box>
+        </Box>
+
+        <Flex
+          mt={8}
+          pt={4}
+          borderTop="1px solid"
+          borderColor="ink.900/20"
+          justify="space-between"
+          align="center"
+          gap={3}
+          wrap="wrap"
+          fontFamily="mono"
+          fontSize="9px"
+          letterSpacing="0.16em"
+          textTransform="uppercase"
+          color="ink.400"
+        >
+          <Text as="span">A broadsheet of musical influence · par is the shortest route we know</Text>
+          <Button
+            variant="ghost"
+            px={0}
+            h="auto"
+            minW={0}
+            fontFamily="mono"
+            fontSize="9px"
+            letterSpacing="0.16em"
+            textTransform="uppercase"
+            color="ink.500"
+            _hover={{ color: "ink.900", bg: "transparent" }}
             onClick={() => setShowHelp(true)}
-            className="transition hover:text-parchment/70 sm:hidden"
+            display={{ base: "inline-flex", sm: "none" }}
           >
             How to play
-          </button>
-          <span className="hidden sm:inline">Connect, do not collect</span>
-        </footer>
-      </main>
+          </Button>
+          <Text as="span" display={{ base: "none", sm: "inline" }}>
+            Connect, do not collect
+          </Text>
+        </Flex>
+      </Box>
 
       <HowToPlay open={showHelp} onClose={() => setShowHelp(false)} />
       <WinDialog
@@ -717,8 +1168,6 @@ export default function Game(props: DailyProps) {
         shareText={shareText}
         onPractice={() => void startPractice()}
       />
-    </div>
+    </Box>
   );
 }
-
-

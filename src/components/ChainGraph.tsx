@@ -8,6 +8,7 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import { Box, chakra, Flex, Text } from "@chakra-ui/react";
 import type { Artist, BoardMove, Influence } from "@/lib/engine/types";
 
 type ChainGraphProps = {
@@ -76,9 +77,9 @@ const DRIFT_RAMP = 90;
 const DRIFT_FORCE = 0.018;
 
 const STROKE = {
-  dim: "rgba(242, 234, 216, 0.20)",
-  hot: "rgba(232, 163, 61, 0.85)",
-  win: "rgba(182, 227, 107, 0.85)",
+  dim: "rgba(27, 24, 19, 0.28)",
+  hot: "rgba(180, 85, 45, 0.9)",
+  win: "rgba(100, 124, 69, 0.9)",
 };
 
 function clamp(value: number, min: number, max: number): number {
@@ -760,9 +761,17 @@ export default function ChainGraph({
   };
 
   return (
-    <section aria-label="Influence web" className="mt-6">
-      <div className="graph-paper overflow-hidden rounded-2xl border border-bone/12 bg-ink/40">
-        <div ref={wrapperRef} className="relative w-full" style={{ height }}>
+    <Box as="section" aria-label="Influence web">
+      <Box
+        className="graph-paper"
+        overflow="hidden"
+        border="1px solid"
+        borderColor="ink.900/15"
+        bg="#f8f2e7"
+        borderRadius="sm"
+        boxShadow="inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 -18px 40px -34px rgba(27, 24, 19, 0.45)"
+      >
+        <Box ref={wrapperRef} position="relative" w="full" style={{ height }}>
           {width ? (
             <>
               <svg
@@ -783,7 +792,7 @@ export default function ChainGraph({
                     orient="auto-start-reverse"
                     markerUnits="userSpaceOnUse"
                   >
-                    <path d="M 0 0 L 9 5 L 0 10 Z" fill="#7a7363" />
+                    <path d="M 0 0 L 9 5 L 0 10 Z" fill="#9c9080" />
                   </marker>
                   <marker
                     id="lineage-arrow-hot"
@@ -795,7 +804,7 @@ export default function ChainGraph({
                     orient="auto-start-reverse"
                     markerUnits="userSpaceOnUse"
                   >
-                    <path d="M 0 0 L 9 5 L 0 10 Z" fill="#e8a33d" />
+                    <path d="M 0 0 L 9 5 L 0 10 Z" fill="#b4552d" />
                   </marker>
                   <marker
                     id="lineage-arrow-win"
@@ -807,7 +816,7 @@ export default function ChainGraph({
                     orient="auto-start-reverse"
                     markerUnits="userSpaceOnUse"
                   >
-                    <path d="M 0 0 L 9 5 L 0 10 Z" fill="#b6e36b" />
+                    <path d="M 0 0 L 9 5 L 0 10 Z" fill="#647c45" />
                   </marker>
                 </defs>
 
@@ -818,7 +827,7 @@ export default function ChainGraph({
                       y1={emptyHint.from.y}
                       x2={emptyHint.to.x}
                       y2={emptyHint.to.y}
-                      stroke="rgba(242, 234, 216, 0.16)"
+                      stroke="rgba(27, 24, 19, 0.22)"
                       strokeWidth={1.2}
                       strokeDasharray="2 9"
                       strokeLinecap="round"
@@ -827,8 +836,8 @@ export default function ChainGraph({
                       cx={emptyHint.mid.x}
                       cy={emptyHint.mid.y}
                       r={11}
-                      fill="#141310"
-                      stroke="rgba(242, 234, 216, 0.16)"
+                      fill="#faf6ec"
+                      stroke="rgba(27, 24, 19, 0.22)"
                     />
                     <text
                       x={emptyHint.mid.x}
@@ -836,7 +845,7 @@ export default function ChainGraph({
                       textAnchor="middle"
                       dominantBaseline="central"
                       fontSize={11}
-                      fill="rgba(232, 163, 61, 0.75)"
+                      fill="rgba(180, 85, 45, 0.9)"
                       fontFamily="ui-monospace, monospace"
                     >
                       ?
@@ -889,7 +898,7 @@ export default function ChainGraph({
                         strokeLinecap="round"
                         markerEnd={`url(#${marker})`}
                         opacity={isMuted ? 0.3 : 1}
-                        className="transition-[stroke,opacity] duration-200"
+                        style={{ transition: "stroke 0.2s ease, opacity 0.2s ease" }}
                       />
                     );
                   })}
@@ -899,23 +908,39 @@ export default function ChainGraph({
                 const isActive = node.id === activeId;
                 const isNeighbour = !neighbours || neighbours.has(node.id);
                 const isWin = solved && winIds.has(node.id);
+                const endpoint = node.role !== "mid";
 
-                const roleClass = node.detached
-                  ? "border-dashed border-bone/25 bg-coal/60"
+                const ticketBg = node.detached
+                  ? "paper.200"
+                  : endpoint
+                    ? "ink.900"
+                    : "paper.50";
+                const ticketInk = node.detached
+                  ? "ink.400"
+                  : endpoint
+                    ? "paper.50"
+                    : "ink.900";
+                const rule = node.detached
+                  ? "rgba(27, 24, 19, 0.3)"
                   : node.role === "start"
-                    ? "border-ember/45 bg-gradient-to-b from-ember/[0.12] to-coal"
+                    ? "#b4552d"
                     : node.role === "target"
-                      ? "border-acid/40 bg-gradient-to-b from-acid/[0.10] to-coal"
-                      : "border-bone/15 bg-coal/95";
-
-                const stateClass = isActive
-                  ? "border-ember/70 ring-1 ring-ember/30"
-                  : isWin
-                    ? "border-acid/45"
-                    : "";
+                      ? "#647c45"
+                      : isWin
+                        ? "#647c45"
+                        : "rgba(180, 85, 45, 0.62)";
+                const border = isWin
+                  ? "rgba(100, 124, 69, 0.8)"
+                  : isActive
+                    ? "#b4552d"
+                    : node.detached
+                      ? "rgba(27, 24, 19, 0.25)"
+                      : endpoint
+                        ? "#1b1813"
+                        : "rgba(27, 24, 19, 0.28)";
 
                 return (
-                  <button
+                  <chakra.button
                     key={node.id}
                     type="button"
                     onPointerDown={(event) => beginDrag(event, node)}
@@ -949,11 +974,47 @@ export default function ChainGraph({
                     title={`${node.artist.name}${
                       node.artist.genres.length ? ` — ${node.artist.genres.join(", ")}` : ""
                     }${node.pinned ? "" : " · drag to reposition"}`}
-                    className={`animate-rise absolute flex touch-none select-none items-center justify-center rounded-xl border px-2 text-center outline-none transition duration-200 focus-visible:ring-2 focus-visible:ring-ember/60 ${
-                      node.pinned ? "cursor-default" : "cursor-grab active:cursor-grabbing"
-                    } ${isNeighbour ? "" : "opacity-45"} ${
-                      isWin ? "shadow-[0_0_26px_rgba(182,227,107,0.13)]" : ""
-                    } ${roleClass} ${stateClass}`}
+                    position="absolute"
+                    display="flex"
+                    alignItems="center"
+                    justifyContent="center"
+                    px={2}
+                    textAlign="center"
+                    touchAction="none"
+                    userSelect="none"
+                    outline="none"
+                    borderRadius="2px"
+                    border="1px solid"
+                    borderStyle={node.detached ? "dashed" : "solid"}
+                    borderColor={border}
+                    borderLeftWidth="3px"
+                    borderLeftStyle="solid"
+                    borderLeftColor={rule}
+                    bg={ticketBg}
+                    color={ticketInk}
+                    boxShadow={
+                      isWin
+                        ? "0 0 0 1px rgba(100, 124, 69, 0.22), 0 1px 0 rgba(255, 255, 255, 0.65) inset, 0 10px 22px -16px rgba(27, 24, 19, 0.6)"
+                        : isActive
+                          ? "0 0 0 1px rgba(180, 85, 45, 0.3), 0 1px 0 rgba(255, 255, 255, 0.65) inset, 0 10px 22px -16px rgba(27, 24, 19, 0.6)"
+                          : "0 1px 0 rgba(255, 255, 255, 0.65) inset, 0 10px 22px -16px rgba(27, 24, 19, 0.6)"
+                    }
+                    cursor={node.pinned ? "default" : "grab"}
+                    opacity={isNeighbour ? 1 : 0.42}
+                    transition="transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease, opacity 0.15s ease"
+                    _hover={{
+                      transform: "translateY(-1px)",
+                      borderColor: isWin ? "rgba(100, 124, 69, 0.9)" : "#b4552d",
+                      borderLeftColor: rule,
+                      boxShadow:
+                        "0 12px 26px -18px rgba(27, 24, 19, 0.85), 0 1px 0 rgba(255, 255, 255, 0.65) inset",
+                    }}
+                    _active={{ cursor: node.pinned ? "default" : "grabbing" }}
+                    _focusVisible={{
+                      outline: "2px solid",
+                      outlineColor: "#b4552d",
+                      outlineOffset: "2px",
+                    }}
                     style={{
                       left: node.x - node.width / 2,
                       top: node.y - node.height / 2,
@@ -961,81 +1022,129 @@ export default function ChainGraph({
                       height: node.height,
                     }}
                   >
-                    <span className="pointer-events-none flex h-full w-full flex-col items-center justify-center gap-0.5 px-1">
-                      {node.role !== "mid" ? (
-                        <span className="sr-only">{roleTag(node.role)}</span>
+                    <Box
+                      as="span"
+                      pointerEvents="none"
+                      display="flex"
+                      h="full"
+                      w="full"
+                      flexDirection="column"
+                      alignItems="center"
+                      justifyContent="center"
+                      gap={0.5}
+                      px={1}
+                    >
+                      {endpoint ? (
+                        <Box as="span" className="sr-only">
+                          {roleTag(node.role)}
+                        </Box>
                       ) : null}
-                      <span
-                        className={`max-w-full truncate font-display leading-tight text-bone ${
+                      <Text
+                        as="span"
+                        fontFamily="heading"
+                        fontWeight="normal"
+                        lineHeight="1.1"
+                        maxW="full"
+                        overflow="hidden"
+                        textOverflow="ellipsis"
+                        whiteSpace="nowrap"
+                        fontSize={
                           compact
-                            ? node.role === "mid"
-                              ? "text-[11px]"
-                              : "text-[13px]"
-                            : node.role === "mid"
-                              ? "text-[14px]"
-                              : "text-[17px]"
-                        }`}
+                            ? endpoint
+                              ? "12px"
+                              : "10px"
+                            : endpoint
+                              ? "16px"
+                              : "13px"
+                        }
                       >
                         {node.artist.name}
-                      </span>
-                    </span>
-                  </button>
+                      </Text>
+                    </Box>
+                  </chakra.button>
                 );
               })}
             </>
           ) : null}
-        </div>
-      </div>
+        </Box>
+      </Box>
 
-      <div className="mt-3 min-h-[78px] rounded-xl border border-bone/10 bg-ash/40 px-4 py-3">
+      <Box
+        mt={3}
+        minH="82px"
+        border="1px solid"
+        borderColor="ink.900/15"
+        bg="paper.100"
+        px={4}
+        py={3}
+      >
         {activeNode ? (
-          <div>
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <p className="font-display text-lg leading-tight text-bone">
+          <Box>
+            <Flex flexWrap="wrap" align="baseline" justify="space-between" gapX={3} gapY={1}>
+              <Text fontFamily="heading" fontSize="lg" lineHeight="1.2">
                 {activeNode.artist.name}
-              </p>
-            </div>
+              </Text>
+              <Text textStyle="label" color="ink.400">
+                {roleTag(activeNode.role)}
+              </Text>
+            </Flex>
             {activeNode.artist.genres.length || activeNode.artist.era ? (
-              <p className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-parchment/40">
+              <Text mt={0.5} textStyle="label" color="ink.500">
                 {activeNode.artist.genres.join(" / ")}
                 {activeNode.artist.era ? ` · ${activeNode.artist.era}` : ""}
                 {activeNode.artist.origin ? ` · ${activeNode.artist.origin}` : ""}
-              </p>
+              </Text>
             ) : null}
-            <div className="mt-2 flex flex-wrap gap-1.5">
+            <Flex mt={2} flexWrap="wrap" gap={1.5}>
               {activeLinks.length ? (
                 activeLinks.map((link) => (
-                  <button
+                  <chakra.button
                     key={link.key}
                     type="button"
+                    display="inline-flex"
+                    alignItems="center"
+                    gap={1.5}
+                    px={2.5}
+                    py={1}
+                    border="1px solid"
+                    borderColor="ink.900/15"
+                    borderRadius="full"
+                    bg="paper.50"
+                    color="ink.600"
+                    fontFamily="mono"
+                    fontSize="10px"
+                    cursor="pointer"
+                    transition="border-color 0.15s ease, color 0.15s ease, background 0.15s ease"
+                    _hover={{ borderColor: "rust.500", color: "ink.900", bg: "rust.50" }}
                     onClick={() => setSelected(link.otherId)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-bone/10 bg-ink/40 px-2.5 py-1 text-[11px] text-parchment/70 transition hover:border-ember/40 hover:text-bone"
                   >
-                    <span className="font-mono text-[10px] text-ember/90">
+                    <Box as="span" color="rust.600">
                       {link.outgoing ? "→" : "←"}
-                    </span>
+                    </Box>
                     {link.outgoing ? "influenced" : "influenced by"}{" "}
-                    <span className="text-bone/90">
+                    <Box as="span" color="ink.900">
                       {nodeById.get(link.otherId)?.artist.name ?? link.otherId}
-                    </span>
-                  </button>
+                    </Box>
+                  </chakra.button>
                 ))
               ) : (
-                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-parchment/35">
+                <Text textStyle="label" color="ink.400">
                   No links placed yet
-                </span>
+                </Text>
               )}
-            </div>
+            </Flex>
             {activeNote ? (
-              <p className="mt-2 text-[11px] leading-relaxed text-parchment/40">↳ {activeNote}</p>
+              <Text mt={2} fontSize="11px" lineHeight="1.6" color="ink.500" fontStyle="italic">
+                ↳ {activeNote}
+              </Text>
             ) : null}
-          </div>
+          </Box>
         ) : (
-          <p className="font-mono text-[10px] uppercase leading-relaxed tracking-[0.16em] text-parchment/40">
+          <Text textStyle="label" color="ink.500" lineHeight="1.8">
             {detailText}
-          </p>
+          </Text>
         )}
-      </div>
-    </section>
+      </Box>
+    </Box>
   );
 }

@@ -5,8 +5,8 @@
 :root {
   --font-display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
   --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
-  --background: #0c0b09;
-  --foreground: #f2ead8;
+  --background: #f3eee3;
+  --foreground: #1b1813;
 }
 
 * {
@@ -22,7 +22,7 @@ body {
   margin: 0;
   background-color: var(--background);
   color: var(--foreground);
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -33,23 +33,24 @@ body::before {
   inset: 0;
   z-index: 60;
   pointer-events: none;
-  opacity: 0.04;
+  opacity: 0.035;
+  mix-blend-mode: multiply;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 ::selection {
-  background: #e8a33d;
-  color: #0c0b09;
+  background: #b4552d;
+  color: #fdfaf3;
 }
 
 input::placeholder {
-  color: rgba(217, 207, 184, 0.38);
+  color: rgba(27, 24, 19, 0.4);
 }
 
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -60,10 +61,10 @@ input::placeholder {
 @keyframes glow {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(182, 227, 107, 0);
+    box-shadow: 0 0 0 0 rgba(100, 124, 69, 0);
   }
   50% {
-    box-shadow: 0 0 34px 2px rgba(182, 227, 107, 0.16);
+    box-shadow: 0 0 28px 2px rgba(100, 124, 69, 0.2);
   }
 }
 
@@ -88,24 +89,24 @@ input::placeholder {
   background-image: linear-gradient(
     to right,
     transparent,
-    rgba(242, 234, 216, 0.22),
+    rgba(27, 24, 19, 0.24),
     transparent
   );
 }
 
 .graph-paper {
   background-image:
-    radial-gradient(90% 120% at 50% 0%, rgba(232, 163, 61, 0.05), transparent 62%),
-    radial-gradient(circle at 1px 1px, rgba(242, 234, 216, 0.07) 1px, transparent 0);
+    radial-gradient(95% 130% at 50% 0%, rgba(180, 85, 45, 0.06), transparent 64%),
+    radial-gradient(circle at 1px 1px, rgba(27, 24, 19, 0.12) 1px, transparent 0);
   background-size: 100% 100%, 22px 22px;
   background-position: 0 0, -1px -1px;
 }
 
 .paper {
   background-image:
-    radial-gradient(120% 90% at 15% 0%, rgba(232, 163, 61, 0.09), transparent 55%),
-    radial-gradient(90% 70% at 90% 10%, rgba(109, 132, 96, 0.08), transparent 60%),
-    linear-gradient(180deg, #141310 0%, #0c0b09 100%);
+    radial-gradient(120% 85% at 8% 0%, rgba(180, 85, 45, 0.07), transparent 56%),
+    radial-gradient(95% 70% at 100% 0%, rgba(95, 119, 66, 0.08), transparent 58%),
+    linear-gradient(180deg, #faf6ec 0%, #f3eee3 100%);
 }
 
 .scrollbar-thin::-webkit-scrollbar {
@@ -113,7 +114,7 @@ input::placeholder {
   height: 8px;
 }
 .scrollbar-thin::-webkit-scrollbar-thumb {
-  background: #2a2721;
+  background: #d9c9b2;
   border-radius: 999px;
 }
 .scrollbar-thin::-webkit-scrollbar-track {

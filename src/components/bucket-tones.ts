@@ -1,28 +1,42 @@
 import type { PracticeBucket } from "@/lib/engine/types";
 
 /**
- * Tailwind classes for the difficulty buckets. Idle pills stay muted; the
- * colour only appears on hover or when the bucket is selected.
+ * Printed-ink tones for the difficulty buckets. Each tone is a small set of
+ * literal colours so it can style a Chakra button, tag or dot without
+ * depending on Tailwind's class extraction.
  */
-export const BUCKET_TONES: Record<PracticeBucket, { hover: string; active: string }> = {
+export const BUCKET_TONES: Record<
+  PracticeBucket,
+  { ink: string; border: string; bg: string; dot: string }
+> = {
   household: {
-    hover: "hover:border-emerald-400/50 hover:text-emerald-300",
-    active: "border-emerald-400/60 bg-emerald-400/10 text-emerald-300",
+    ink: "#4f6436",
+    border: "rgba(79, 100, 54, 0.5)",
+    bg: "rgba(100, 124, 69, 0.12)",
+    dot: "#647c45",
   },
   niche: {
-    hover: "hover:border-lime-400/50 hover:text-lime-300",
-    active: "border-lime-400/60 bg-lime-400/10 text-lime-300",
+    ink: "#5f6b24",
+    border: "rgba(118, 130, 47, 0.5)",
+    bg: "rgba(145, 156, 67, 0.13)",
+    dot: "#8a963c",
   },
   deepcut: {
-    hover: "hover:border-yellow-400/50 hover:text-yellow-300",
-    active: "border-yellow-400/60 bg-yellow-400/10 text-yellow-300",
+    ink: "#8a6518",
+    border: "rgba(166, 124, 36, 0.5)",
+    bg: "rgba(166, 124, 36, 0.12)",
+    dot: "#a67c24",
   },
   underground: {
-    hover: "hover:border-orange-400/50 hover:text-orange-300",
-    active: "border-orange-400/60 bg-orange-400/10 text-orange-300",
+    ink: "#96441f",
+    border: "rgba(180, 85, 45, 0.5)",
+    bg: "rgba(180, 85, 45, 0.11)",
+    dot: "#b4552d",
   },
   impossible: {
-    hover: "hover:border-red-400/50 hover:text-red-400",
-    active: "border-red-400/60 bg-red-400/10 text-red-400",
+    ink: "#8c2f24",
+    border: "rgba(140, 47, 36, 0.5)",
+    bg: "rgba(140, 47, 36, 0.1)",
+    dot: "#8c2f24",
   },
 };

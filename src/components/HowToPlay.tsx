@@ -1,5 +1,6 @@
 "use client";
 
+import { Box, Flex, Heading, Stack, Text } from "@chakra-ui/react";
 import Dialog from "./Dialog";
 
 type HowToPlayProps = {
@@ -22,93 +23,142 @@ const steps = [
   },
 ];
 
+function Chip({ children, accent = false }: { children: string; accent?: boolean }) {
+  return (
+    <Box
+      as="span"
+      display="inline-flex"
+      alignItems="center"
+      px={3}
+      py={1}
+      border="1px solid"
+      borderColor={accent ? "moss.500/45" : "ink.900/20"}
+      bg={accent ? "moss.50" : "paper.50"}
+      color={accent ? "moss.700" : "ink.800"}
+      borderRadius="full"
+      fontSize="13px"
+      lineHeight="1.5"
+    >
+      {children}
+    </Box>
+  );
+}
+
 export default function HowToPlay({ open, onClose }: HowToPlayProps) {
   return (
     <Dialog open={open} onClose={onClose} eyebrow="The rules" title="How to play">
-      <div className="space-y-5">
-        <p className="text-sm leading-relaxed text-parchment/80">
-          <span className="font-semibold text-bone">Lineage</span> is a daily chain puzzle about
-          musical influence. You do not need to spell anything cleverly — you need to know who
-          borrowed from whom.
-        </p>
+      <Stack gap={5}>
+        <Text fontSize="sm" lineHeight="1.7" color="ink.700">
+          <Box as="span" fontWeight="600" color="ink.900">
+            Lineage
+          </Box>{" "}
+          is a daily chain puzzle about musical influence. You do not need to spell anything
+          cleverly — you need to know who borrowed from whom.
+        </Text>
 
-        <div className="space-y-4">
+        <Stack gap={4}>
           {steps.map((step, index) => (
-            <div key={step.title} className="flex gap-3">
-              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-ember/40 font-mono text-[11px] text-ember">
+            <Flex key={step.title} gap={3}>
+              <Flex
+                mt="2px"
+                h={7}
+                w={7}
+                flexShrink={0}
+                align="center"
+                justify="center"
+                border="1px solid"
+                borderColor="rust.500/45"
+                borderRadius="full"
+                bg="rust.50"
+                fontFamily="mono"
+                fontSize="11px"
+                color="rust.700"
+              >
                 {index + 1}
-              </span>
-              <div>
-                <h3 className="text-sm font-semibold text-bone">{step.title}</h3>
-                <p className="mt-1 text-[13px] leading-relaxed text-parchment/65">
+              </Flex>
+              <Box>
+                <Heading as="h3" fontFamily="heading" fontWeight="600" fontSize="sm" color="ink.900">
+                  {step.title}
+                </Heading>
+                <Text mt={1} fontSize="13px" lineHeight="1.7" color="ink.600">
                   {step.body}
-                </p>
-              </div>
-            </div>
+                </Text>
+              </Box>
+            </Flex>
           ))}
-        </div>
+        </Stack>
 
-        <div className="rounded-xl border border-bone/10 bg-ash/70 p-4">
-          <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.28em] text-parchment/45">
+        <Box border="1px solid" borderColor="ink.900/15" bg="paper.200" p={4}>
+          <Text mb={3} textStyle="eyebrow" color="ink.500">
             Example
-          </p>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="rounded-full border border-bone/15 px-3 py-1 text-bone">
-              Metallica
-            </span>
-            <span className="font-mono text-ember/80">→</span>
-            <span className="rounded-full border border-acid/40 bg-acid/10 px-3 py-1 text-acid">
-              Black Sabbath
-            </span>
-            <span className="font-mono text-ember/80">→</span>
-            <span className="rounded-full border border-bone/15 px-3 py-1 text-bone">
-              The Beatles
-            </span>
-          </div>
-          <p className="mt-3 text-[13px] leading-relaxed text-parchment/60">
+          </Text>
+          <Flex flexWrap="wrap" align="center" gap={2}>
+            <Chip>Metallica</Chip>
+            <Text as="span" fontFamily="mono" color="rust.600">
+              →
+            </Text>
+            <Chip accent>Black Sabbath</Chip>
+            <Text as="span" fontFamily="mono" color="rust.600">
+              →
+            </Text>
+            <Chip>The Beatles</Chip>
+          </Flex>
+          <Text mt={3} fontSize="13px" lineHeight="1.7" color="ink.600">
             Sabbath were inspired by the Beatles, and Sabbath inspired Metallica. One name is
             enough to connect the two corners.
-          </p>
-        </div>
+          </Text>
+        </Box>
 
-        <div className="space-y-2 text-[13px] leading-relaxed text-parchment/60">
-          <p>
-            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ember/80">
+        <Stack gap={2} fontSize="13px" lineHeight="1.7" color="ink.600">
+          <Text>
+            <Box as="span" textStyle="label" color="rust.700">
               Direction
-            </span>{" "}
+            </Box>{" "}
             — a link counts whichever way the influence flowed. Each arrow points from the
             influencer to the artist they shaped.
-          </p>
-          <p>
-            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ember/80">
+          </Text>
+          <Text>
+            <Box as="span" textStyle="label" color="rust.700">
               Board
-            </span>{" "}
+            </Box>{" "}
             — drag any placed name to rearrange the web. The two ends stay pinned to their sides.
-          </p>
-          <p>
-            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ember/80">
+          </Text>
+          <Text>
+            <Box as="span" textStyle="label" color="rust.700">
               Hints
-            </span>{" "}
+            </Box>{" "}
             — three per puzzle. A hint points to a real next step, not necessarily the shortest
             one.
-          </p>
-          <p>
-            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ember/80">
+          </Text>
+          <Text>
+            <Box as="span" textStyle="label" color="rust.700">
               Practice
-            </span>{" "}
+            </Box>{" "}
             — unlimited random pairs, no streak, no waiting for midnight. Pick a difficulty from{" "}
-            <span className="text-parchment/70">household</span> down to{" "}
-            <span className="text-parchment/70">impossible</span>; deeper buckets draw from artists
-            far fewer people could name.
-          </p>
-        </div>
+            <Box as="span" color="ink.800">
+              household
+            </Box>{" "}
+            down to{" "}
+            <Box as="span" color="ink.800">
+              impossible
+            </Box>
+            ; deeper buckets draw from artists far fewer people could name.
+          </Text>
+        </Stack>
 
-        <p className="border-t border-bone/10 pt-4 text-[11px] leading-relaxed text-parchment/35">
+        <Text
+          borderTop="1px solid"
+          borderColor="ink.900/15"
+          pt={4}
+          fontSize="11px"
+          lineHeight="1.7"
+          color="ink.500"
+        >
           Links come from published interviews, liner notes, and music histories — a small curated
           core plus a larger dataset of documented influence claims. The graph is deliberately
           opinionated; if a connection feels missing, it probably is.
-        </p>
-      </div>
+        </Text>
+      </Stack>
     </Dialog>
   );
 }

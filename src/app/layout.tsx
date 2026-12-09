@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import Providers from "./providers";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0c0b09",
+  themeColor: "#f3eee3",
   width: "device-width",
   initialScale: 1,
 };
@@ -24,7 +25,9 @@ export default function RootLayout({
 }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="en" data-scroll-behavior="smooth">
-      <body className="paper min-h-screen">{children}</body>
+      <body className="paper min-h-screen">
+        <Providers>{children}</Providers>
+      </body>
     </html>
   );
 }

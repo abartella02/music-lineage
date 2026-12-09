@@ -2,25 +2,29 @@ import type { Config } from "tailwindcss";
 
 const config: Config = {
   content: ["./src/**/*.{js,ts,jsx,tsx,mdx}"],
+  corePlugins: {
+    // Chakra owns the reset. Tailwind's unlayered preflight otherwise overrides
+    // Chakra's layered recipe padding and borders (e.g. button padding -> 0).
+    preflight: false,
+  },
   theme: {
     extend: {
       colors: {
-        ink: "#0c0b09",
-        coal: "#141310",
-        ash: "#1d1b17",
-        smoke: "#2a2721",
-        bone: "#f2ead8",
-        parchment: "#d9cfb8",
-        ember: "#e8a33d",
-        acid: "#b6e36b",
-        rust: "#c2542f",
+        paper: "#f3eee3",
+        "paper-50": "#fdfaf3",
+        "paper-100": "#faf6ec",
+        "paper-200": "#f3eee3",
+        ink: "#1b1813",
+        rust: "#b4552d",
+        moss: "#647c45",
+        ochre: "#a67c24",
       },
       fontFamily: {
         display: ["var(--font-display)", "Georgia", "serif"],
         mono: ["var(--font-mono)", "ui-monospace", "monospace"],
       },
       boxShadow: {
-        card: "0 1px 0 rgba(242,234,216,0.06) inset, 0 18px 40px rgba(0,0,0,0.35)",
+        card: "0 1px 2px rgba(27,24,19,0.07), 0 28px 60px -46px rgba(27,24,19,0.55)",
       },
     },
   },

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Box, Button, Flex, HStack, SimpleGrid, Stack, Text } from "@chakra-ui/react";
 import Dialog from "./Dialog";
 import type { PathStep } from "@/lib/engine/types";
 import type { Stats } from "@/lib/storage";
@@ -91,80 +92,145 @@ export default function WinDialog({
       eyebrow={practice ? "Practice pair" : `Daily #${number ?? "—"}`}
       title={title}
     >
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <p className="font-mono text-xs uppercase tracking-[0.18em] text-parchment/60">
+      <Stack gap={5}>
+        <Flex flexWrap="wrap" align="baseline" gapX={4} gapY={1}>
+          <Text textStyle="stat" color="ink.600">
             {solved
               ? `${moves} ${moves === 1 ? "move" : "moves"}`
               : `${moves} ${moves === 1 ? "move" : "moves"} made`}
-            <span className="mx-2 text-bone/25">/</span>
+            <Box as="span" mx={2} color="ink.900/25">
+              /
+            </Box>
             par {par}
-          </p>
+          </Text>
           {hints > 0 ? (
-            <p className="font-mono text-xs uppercase tracking-[0.18em] text-ember/80">
+            <Text textStyle="stat" color="rust.600">
               {hints} {hints === 1 ? "hint" : "hints"}
-            </p>
+            </Text>
           ) : null}
-        </div>
+        </Flex>
 
-        <div>
-          <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.28em] text-parchment/45">
+        <Box>
+          <Text mb={2} textStyle="eyebrow" color="ink.500">
             {solved ? "Your chain" : "Shortest route"}
-          </p>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
+          </Text>
+          <Flex flexWrap="wrap" align="center" gapX={2} gapY={2}>
             {path.map((step, position) => (
-              <span key={`${step.id}-${position}`} className="flex items-center gap-2">
-                {position > 0 ? <span className="font-mono text-ember/80">→</span> : null}
-                <span className="rounded-full border border-bone/15 bg-ash px-3 py-1 text-sm text-bone">
+              <Flex key={`${step.id}-${position}`} align="center" gap={2}>
+                {position > 0 ? (
+                  <Text as="span" fontFamily="mono" color="rust.600">
+                    →
+                  </Text>
+                ) : null}
+                <Box
+                  as="span"
+                  border="1px solid"
+                  borderColor="ink.900/20"
+                  bg={position === 0 || position === path.length - 1 ? "ink.900" : "paper.50"}
+                  color={position === 0 || position === path.length - 1 ? "paper.50" : "ink.900"}
+                  px={3}
+                  py={1}
+                  borderRadius="2px"
+                  borderLeftWidth="3px"
+                  borderLeftColor={
+                    position === 0 ? "rust.500" : position === path.length - 1 ? "moss.500" : "rust.500/60"
+                  }
+                  fontFamily="heading"
+                  fontSize="sm"
+                  lineHeight="1.6"
+                >
                   {step.name}
-                </span>
-              </span>
+                </Box>
+              </Flex>
             ))}
-          </div>
-        </div>
+          </Flex>
+        </Box>
 
         {stats && !practice ? (
-          <div className="flex items-center gap-4 border-y border-bone/10 py-3 font-mono text-[11px] uppercase tracking-[0.18em] text-parchment/60">
-            <span>
-              <span className="text-ember">🔥</span> {stats.streak} streak
-            </span>
-            <span>{stats.solved} solved</span>
-            <span>best {stats.maxStreak}</span>
-          </div>
+          <HStack
+            gap={4}
+            borderY="1px solid"
+            borderColor="ink.900/15"
+            py={3}
+            flexWrap="wrap"
+            textStyle="stat"
+            color="ink.600"
+          >
+            <Text as="span">
+              <Box as="span" color="rust.600">
+                ✦
+              </Box>{" "}
+              {stats.streak} streak
+            </Text>
+            <Text as="span">{stats.solved} solved</Text>
+            <Text as="span">best {stats.maxStreak}</Text>
+          </HStack>
         ) : null}
 
         {!practice ? (
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-parchment/45">
-            Next puzzle in <span className="text-bone/80">{countdown}</span> UTC
-          </p>
+          <Text textStyle="stat" color="ink.500">
+            Next puzzle in{" "}
+            <Box as="span" color="ink.900">
+              {countdown}
+            </Box>{" "}
+            UTC
+          </Text>
         ) : null}
 
-        <div className="flex flex-col gap-2">
-          <button
+        <Stack gap={2}>
+          <Button
             type="button"
             onClick={copy}
-            className="w-full rounded-xl bg-bone px-5 py-3 text-sm font-semibold text-ink transition hover:bg-parchment"
+            w="full"
+            px={5}
+            py={3}
+            borderRadius="full"
+            bg="ink.900"
+            color="paper.50"
+            fontFamily="mono"
+            fontSize="10px"
+            letterSpacing="0.16em"
+            textTransform="uppercase"
+            _hover={{ bg: "rust.600" }}
           >
             {copied ? "Copied to clipboard ✓" : "Copy result"}
-          </button>
-          <div className="grid grid-cols-2 gap-2">
-            <button
+          </Button>
+          <SimpleGrid columns={2} gap={2}>
+            <Button
               type="button"
               onClick={onPractice}
-              className="rounded-xl border border-bone/15 px-4 py-2.5 text-sm text-bone transition hover:border-bone/35 hover:bg-ash"
+              variant="outline"
+              borderColor="ink.900/30"
+              bg="paper.50"
+              borderRadius="full"
+              fontFamily="mono"
+              fontSize="9px"
+              letterSpacing="0.14em"
+              textTransform="uppercase"
+              color="ink.800"
+              _hover={{ borderColor: "rust.500", color: "rust.700", bg: "rust.50" }}
             >
               Practice pair
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-bone/15 px-4 py-2.5 text-sm text-parchment/75 transition hover:border-bone/35 hover:text-bone"
+              variant="outline"
+              borderColor="ink.900/25"
+              bg="paper.50"
+              borderRadius="full"
+              fontFamily="mono"
+              fontSize="9px"
+              letterSpacing="0.14em"
+              textTransform="uppercase"
+              color="ink.600"
+              _hover={{ borderColor: "ink.900", color: "ink.900", bg: "ink.900/6" }}
             >
               Back to board
-            </button>
-          </div>
-        </div>
-      </div>
+            </Button>
+          </SimpleGrid>
+        </Stack>
+      </Stack>
     </Dialog>
   );
 }

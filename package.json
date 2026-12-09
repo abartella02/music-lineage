@@ -28,6 +28,8 @@
     "stats:players": "tsx scripts/player-stats.ts"
   },
   "dependencies": {
+    "@chakra-ui/react": "^3.38.0",
+    "@emotion/react": "^11.14.0",
     "drizzle-orm": "^0.45.4",
     "next": "16.5.0",
     "postgres": "^4.2.0",
