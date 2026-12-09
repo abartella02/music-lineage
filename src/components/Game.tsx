@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
+import { Button, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import {
   newPracticeBoardAction,
   playerStatsAction,
@@ -27,11 +28,18 @@ import {
   savePracticeBucket,
   type Stats,
 } from "@/lib/storage";
-import { BUCKET_TONES } from "./bucket-tones";
 import ChainGraph from "./ChainGraph";
 import HowToPlay from "./HowToPlay";
 import Logo from "./Logo";
 import WinDialog from "./WinDialog";
+
+const BUCKET_COLORS: Record<PracticeBucket, string> = {
+  household: "#34d399",
+  niche: "#a3e635",
+  deepcut: "#facc15",
+  underground: "#fb923c",
+  impossible: "#f87171",
+};
 
 type Session = {
   number: number | null;
@@ -380,39 +388,36 @@ export default function Game(props: DailyProps) {
             </div>
           </div>
           <div className="ml-auto flex items-center gap-2">
-            <button
-              type="button"
+            <Button
+              variant="text"
+              size="small"
               onClick={() => setShowHelp(true)}
-              className="hidden rounded-full border border-bone/15 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/70 transition hover:border-bone/35 hover:text-bone sm:block"
+              className="hidden sm:inline-flex"
+              sx={{ color: "text.secondary" }}
             >
               How to play
-            </button>
-            <Link
+            </Button>
+            <Button
+              component={Link}
               href="/explore"
-              className="rounded-full border border-bone/15 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/70 transition hover:border-bone/35 hover:text-bone"
+              variant="outlined"
+              size="small"
+              sx={{ color: "text.secondary", borderColor: "divider" }}
             >
               Explore
-            </Link>
-            <div className="flex rounded-full border border-bone/15 p-0.5">
-              <button
-                type="button"
-                onClick={() => void switchMode("daily")}
-                className={`rounded-full px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] transition ${
-                  mode === "daily" ? "bg-bone text-ink" : "text-parchment/60 hover:text-bone"
-                }`}
-              >
-                Daily
-              </button>
-              <button
-                type="button"
-                onClick={() => void switchMode("practice")}
-                className={`rounded-full px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] transition ${
-                  mode === "practice" ? "bg-bone text-ink" : "text-parchment/60 hover:text-bone"
-                }`}
-              >
-                Practice
-              </button>
-            </div>
+            </Button>
+            <ToggleButtonGroup
+              exclusive
+              size="small"
+              value={mode}
+              onChange={(_, next) => {
+                if (next) void switchMode(next);
+              }}
+              aria-label="Mode"
+            >
+              <ToggleButton value="daily">Daily</ToggleButton>
+              <ToggleButton value="practice">Practice</ToggleButton>
+            </ToggleButtonGroup>
           </div>
         </div>
       </header>
@@ -439,29 +444,43 @@ export default function Game(props: DailyProps) {
         </div>
 
         {mode === "practice" ? (
-          <div className="mb-3 flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 font-mono text-[9px] uppercase tracking-[0.22em] text-parchment/35">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <Typography
+              variant="caption"
+              sx={{
+                color: "text.secondary",
+                textTransform: "uppercase",
+                letterSpacing: "0.22em",
+                fontSize: 9,
+              }}
+            >
               Difficulty
-            </span>
-            {PRACTICE_BUCKET_IDS.map((id) => {
-              const tone = BUCKET_TONES[id];
-              return (
-                <button
+            </Typography>
+            <ToggleButtonGroup
+              exclusive
+              size="small"
+              value={bucket}
+              onChange={(_, next) => {
+                if (next) void chooseBucket(next);
+              }}
+              aria-label="Difficulty"
+            >
+              {PRACTICE_BUCKET_IDS.map((id) => (
+                <ToggleButton
                   key={id}
-                  type="button"
-                  onClick={() => void chooseBucket(id)}
-                  disabled={pending}
-                  aria-pressed={bucket === id}
-                  className={`rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.16em] transition disabled:opacity-40 ${
-                    bucket === id
-                      ? tone.active
-                      : `border-bone/10 text-parchment/45 ${tone.hover}`
-                  }`}
+                  value={id}
+                  sx={{
+                    "&.Mui-selected": {
+                      backgroundColor: BUCKET_COLORS[id],
+                      color: "#0c0b09",
+                      "&:hover": { backgroundColor: BUCKET_COLORS[id] },
+                    },
+                  }}
                 >
                   {PRACTICE_BUCKET_LABELS[id]}
-                </button>
-              );
-            })}
+                </ToggleButton>
+              ))}
+            </ToggleButtonGroup>
           </div>
         ) : null}
 
@@ -625,13 +644,10 @@ export default function Game(props: DailyProps) {
               </div>
             </div>
           ) : (
-            <form
-              onSubmit={onSubmit}
-              className="rounded-2xl border border-bone/15 bg-coal/95 p-2 shadow-card backdrop-blur"
-            >
+            <form onSubmit={onSubmit}>
               <div className="flex items-stretch gap-2">
-                <input
-                  ref={inputRef}
+                <TextField
+                  inputRef={inputRef}
                   value={value}
                   onChange={(event) => {
                     setValue(event.target.value);
@@ -639,20 +655,26 @@ export default function Game(props: DailyProps) {
                     if (suggestions.length) setSuggestions([]);
                   }}
                   placeholder="Add an artist…"
-                  aria-label="Add an artist"
                   autoComplete="off"
-                  autoCapitalize="off"
-                  spellCheck={false}
-                  readOnly={pending}
-                  className="min-w-0 flex-1 rounded-xl bg-transparent px-3 py-3 text-base text-bone outline-none ring-0 read-only:opacity-50"
+                  fullWidth
+                  size="small"
+                  slotProps={{
+                    htmlInput: {
+                      "aria-label": "Add an artist",
+                      autoCapitalize: "off",
+                      spellCheck: false,
+                      readOnly: pending,
+                    },
+                  }}
                 />
-                <button
+                <Button
                   type="submit"
+                  variant="contained"
                   disabled={pending}
-                  className="rounded-xl bg-bone px-5 py-3 text-sm font-semibold text-ink transition hover:bg-parchment disabled:opacity-50"
+                  sx={{ px: 3, whiteSpace: "nowrap" }}
                 >
                   {pending ? "Linking…" : "Link"}
-                </button>
+                </Button>
               </div>
               <div aria-live="polite">
                 {error ? (

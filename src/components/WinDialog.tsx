@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Button } from "@mui/material";
 import Dialog from "./Dialog";
 import type { PathStep } from "@/lib/engine/types";
 import type { Stats } from "@/lib/storage";
@@ -140,28 +141,16 @@ export default function WinDialog({
         ) : null}
 
         <div className="flex flex-col gap-2">
-          <button
-            type="button"
-            onClick={copy}
-            className="w-full rounded-xl bg-bone px-5 py-3 text-sm font-semibold text-ink transition hover:bg-parchment"
-          >
+          <Button fullWidth variant="contained" size="large" onClick={copy}>
             {copied ? "Copied to clipboard ✓" : "Copy result"}
-          </button>
+          </Button>
           <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={onPractice}
-              className="rounded-xl border border-bone/15 px-4 py-2.5 text-sm text-bone transition hover:border-bone/35 hover:bg-ash"
-            >
+            <Button variant="outlined" onClick={onPractice}>
               Practice pair
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-xl border border-bone/15 px-4 py-2.5 text-sm text-parchment/75 transition hover:border-bone/35 hover:text-bone"
-            >
+            </Button>
+            <Button variant="text" color="inherit" onClick={onClose}>
               Back to board
-            </button>
+            </Button>
           </div>
         </div>
       </div>
