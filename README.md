@@ -255,7 +255,7 @@ src/components/ExploreTree.tsx graph explorer: radial layout, focus card, trail
 src/components/ChainGraph.tsx influence web: force layout, arrows, drag, node detail
 src/components/WinDialog.tsx  result, share text, countdown
 src/components/HowToPlay.tsx  rules
-src/components/Dialog.tsx     shared modal shell
+src/components/Dialog.tsx     shared modal shell (Radix Dialog)
 src/lib/engine/types.ts       domain types, dependency-free
 src/lib/engine/graph.ts       name matching, edges, BFS, hints, daily rotation
 src/lib/engine/explore-types.ts  client-safe explorer shapes

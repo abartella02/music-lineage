@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
+import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import {
   newPracticeBoardAction,
   playerStatsAction,
@@ -440,28 +441,40 @@ export default function Game(props: DailyProps) {
 
         {mode === "practice" ? (
           <div className="mb-3 flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 font-mono text-[9px] uppercase tracking-[0.22em] text-parchment/35">
+            <span
+              id="difficulty-label"
+              className="mr-1 font-mono text-[9px] uppercase tracking-[0.22em] text-parchment/35"
+            >
               Difficulty
             </span>
-            {PRACTICE_BUCKET_IDS.map((id) => {
-              const tone = BUCKET_TONES[id];
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => void chooseBucket(id)}
-                  disabled={pending}
-                  aria-pressed={bucket === id}
-                  className={`rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.16em] transition disabled:opacity-40 ${
-                    bucket === id
-                      ? tone.active
-                      : `border-bone/10 text-parchment/45 ${tone.hover}`
-                  }`}
-                >
-                  {PRACTICE_BUCKET_LABELS[id]}
-                </button>
-              );
-            })}
+            <ToggleGroup.Root
+              type="single"
+              value={bucket}
+              onValueChange={(next) => {
+                if (next) void chooseBucket(next as PracticeBucket);
+              }}
+              disabled={pending}
+              aria-labelledby="difficulty-label"
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              {PRACTICE_BUCKET_IDS.map((id) => {
+                const tone = BUCKET_TONES[id];
+                return (
+                  <ToggleGroup.Item
+                    key={id}
+                    value={id}
+                    disabled={pending}
+                    className={`rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.16em] transition disabled:opacity-40 ${
+                      bucket === id
+                        ? tone.active
+                        : `border-bone/10 text-parchment/45 ${tone.hover}`
+                    }`}
+                  >
+                    {PRACTICE_BUCKET_LABELS[id]}
+                  </ToggleGroup.Item>
+                );
+              })}
+            </ToggleGroup.Root>
           </div>
         ) : null}
 
