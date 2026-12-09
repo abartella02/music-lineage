@@ -18,6 +18,7 @@ import type {
   PracticeBucket,
 } from "@/lib/engine/types";
 import { PRACTICE_BUCKET_IDS, PRACTICE_BUCKET_LABELS } from "@/lib/engine/types";
+import { buildShareText } from "@/lib/share";
 import {
   loadDaily,
   loadPracticeBucket,
@@ -85,27 +86,6 @@ export default function Game(props: DailyProps) {
     [session.board.moves],
   );
 
-  const shareText = useMemo(() => {
-    const moves = session.board.moves.length;
-    const bucketLabel = session.board.bucket
-      ? ` · ${PRACTICE_BUCKET_LABELS[session.board.bucket].toLowerCase()}`
-      : "";
-    const head =
-      mode === "practice"
-        ? `LINEAGE · practice${bucketLabel} — ${moves} ${moves === 1 ? "move" : "moves"}`
-        : `LINEAGE #${session.number ?? "—"} — ${moves} ${moves === 1 ? "move" : "moves"}`;
-    let grid = "⬜".repeat(Math.max(1, moves));
-    if (solved && winPath) {
-      grid = session.board.moves
-        .map((move) => (winPath.includes(move.artist.id) ? "🟩" : "🟨"))
-        .join("");
-    } else if (session.gaveUp) {
-      grid = "🟥".repeat(Math.max(1, moves));
-    }
-    const hintPart = session.hints ? ` · ${"💡".repeat(session.hints)}` : "";
-    return `${head}${hintPart}\n${grid}`;
-  }, [mode, session, solved, winPath]);
-
   const displayPath = useMemo<PathStep[]>(() => {
     if (!solved) return solution ?? [];
     if (!winPath) return [];
@@ -116,6 +96,27 @@ export default function Game(props: DailyProps) {
     ]);
     return winPath.map((id) => ({ id, name: names.get(id) ?? id }));
   }, [session.board, solution, solved, winPath]);
+
+  const shareText = useMemo(
+    () =>
+      buildShareText({
+        mode,
+        number: session.number,
+        start: session.board.start.name,
+        target: session.board.target.name,
+        moves: session.board.moves.length,
+        par: session.board.par,
+        hints: session.hints,
+        solved,
+        gaveUp: session.gaveUp,
+        bucketLabel: session.board.bucket
+          ? PRACTICE_BUCKET_LABELS[session.board.bucket].toLowerCase()
+          : undefined,
+        chain: displayPath,
+        guesses: session.board.moves.map((move) => move.artist.name),
+      }),
+    [mode, session, solved, displayPath],
+  );
 
   // Restore the day's saved board and stats. The server rebuilds every link.
   useEffect(() => {
