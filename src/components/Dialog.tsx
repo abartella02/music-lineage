@@ -27,7 +27,7 @@ export default function Dialog({
       footer={null}
       centered
       width={width}
-      destroyOnClose
+      destroyOnHidden
       maskClosable
       keyboard
       className="console-modal"
