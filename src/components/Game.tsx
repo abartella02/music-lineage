@@ -19,6 +19,7 @@ import type {
   PracticeBucket,
 } from "@/lib/engine/types";
 import { PRACTICE_BUCKET_IDS, PRACTICE_BUCKET_LABELS } from "@/lib/engine/types";
+import { SegmentedControl } from "@mantine/core";
 import { buildShareText } from "@/lib/share";
 import {
   loadDaily,
@@ -27,11 +28,18 @@ import {
   savePracticeBucket,
   type Stats,
 } from "@/lib/storage";
-import { BUCKET_TONES } from "./bucket-tones";
 import ChainGraph from "./ChainGraph";
 import HowToPlay from "./HowToPlay";
 import Logo from "./Logo";
 import WinDialog from "./WinDialog";
+
+const BUCKET_COLORS: Record<PracticeBucket, string> = {
+  household: "#34d399",
+  niche: "#a3e635",
+  deepcut: "#facc15",
+  underground: "#fb923c",
+  impossible: "#f87171",
+};
 
 type Session = {
   number: number | null;
@@ -393,26 +401,23 @@ export default function Game(props: DailyProps) {
             >
               Explore
             </Link>
-            <div className="flex rounded-full border border-bone/15 p-0.5">
-              <button
-                type="button"
-                onClick={() => void switchMode("daily")}
-                className={`rounded-full px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] transition ${
-                  mode === "daily" ? "bg-bone text-ink" : "text-parchment/60 hover:text-bone"
-                }`}
-              >
-                Daily
-              </button>
-              <button
-                type="button"
-                onClick={() => void switchMode("practice")}
-                className={`rounded-full px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] transition ${
-                  mode === "practice" ? "bg-bone text-ink" : "text-parchment/60 hover:text-bone"
-                }`}
-              >
-                Practice
-              </button>
-            </div>
+            <SegmentedControl
+              value={mode}
+              onChange={(value) => void switchMode(value as "daily" | "practice")}
+              disabled={pending}
+              data={[
+                { value: "daily", label: "Daily" },
+                { value: "practice", label: "Practice" },
+              ]}
+              size="xs"
+              radius="xl"
+              color="#f2ead8"
+              autoContrast
+              classNames={{
+                root: "border border-bone/15 bg-transparent p-0.5",
+                label: "font-mono text-[10px] uppercase tracking-[0.16em]",
+              }}
+            />
           </div>
         </div>
       </header>
@@ -439,29 +444,26 @@ export default function Game(props: DailyProps) {
         </div>
 
         {mode === "practice" ? (
-          <div className="mb-3 flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 font-mono text-[9px] uppercase tracking-[0.22em] text-parchment/35">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <span className="font-mono text-[9px] uppercase tracking-[0.22em] text-parchment/35">
               Difficulty
             </span>
-            {PRACTICE_BUCKET_IDS.map((id) => {
-              const tone = BUCKET_TONES[id];
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => void chooseBucket(id)}
-                  disabled={pending}
-                  aria-pressed={bucket === id}
-                  className={`rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.16em] transition disabled:opacity-40 ${
-                    bucket === id
-                      ? tone.active
-                      : `border-bone/10 text-parchment/45 ${tone.hover}`
-                  }`}
-                >
-                  {PRACTICE_BUCKET_LABELS[id]}
-                </button>
-              );
-            })}
+            <SegmentedControl
+              value={bucket}
+              onChange={(value) => void chooseBucket(value as PracticeBucket)}
+              disabled={pending}
+              data={PRACTICE_BUCKET_IDS.map((id) => ({
+                value: id,
+                label: PRACTICE_BUCKET_LABELS[id],
+              }))}
+              size="xs"
+              radius="xl"
+              color={BUCKET_COLORS[bucket]}
+              classNames={{
+                root: "bg-ash/60",
+                label: "font-mono uppercase tracking-[0.14em]",
+              }}
+            />
           </div>
         ) : null}
 
