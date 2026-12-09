@@ -20,6 +20,7 @@
     "graph:publish": "tsx scripts/publish-graph.ts",
     "graph:score": "tsx scripts/score-obscurity.ts",
     "graph:images": "tsx scripts/fetch-images.ts",
+    "graph:enrich": "tsx scripts/enrich-artists.ts",
     "graph:members": "tsx scripts/fetch-members.ts",
     "graph:inherit": "tsx scripts/inherit-influences.ts",
     "graph:discover": "tsx scripts/discover-edges.ts",

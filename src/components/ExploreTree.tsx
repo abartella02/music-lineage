@@ -703,6 +703,9 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                     {focus.era ? (
                       <Pill className="border-bone/15 text-parchment/65">{focus.era}</Pill>
                     ) : null}
+                    {focus.origin ? (
+                      <Pill className="border-bone/15 text-parchment/60">{focus.origin}</Pill>
+                    ) : null}
                     {focus.genres[0] ? (
                       <Pill className="border-bone/10 text-parchment/50">{focus.genres[0]}</Pill>
                     ) : null}
@@ -800,6 +803,9 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
             <Pill className={BUCKET_TONES[focus.bucket].active}>{focus.bucketLabel}</Pill>
             {focus.era ? (
               <Pill className="border-bone/15 text-parchment/65">{focus.era}</Pill>
+            ) : null}
+            {focus.origin ? (
+              <Pill className="border-bone/15 text-parchment/60">{focus.origin}</Pill>
             ) : null}
             {focus.genres[0] ? (
               <Pill className="border-bone/10 text-parchment/50">{focus.genres[0]}</Pill>

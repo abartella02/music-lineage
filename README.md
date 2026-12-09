@@ -90,6 +90,8 @@ puzzles               cycle index, endpoints, frozen par + solution path
 
 Direction matters: an `influences` row reads "from influenced to", so `from` is the influencer. Validation is undirected.
 
+Era, genres and origin are populated by the import and the curated baseline; `graph:enrich` fills them from Wikidata for artists the import never listed (mostly Wikipedia discoveries).
+
 ### Status and confidence
 
 Artists are `published`, `candidate` or `hidden`. Imports land as candidates; `graph:publish` promotes the connected, deduplicated core and hides duplicate names.
@@ -165,6 +167,7 @@ npm run graph:resolve -- --provider=wikipedia   # fallback for missing Wikidata 
 npm run graph:publish                     # promote 5,000 connected artists
 npm run graph:score                       # refresh obscurity scores
 npm run graph:images                      # fetch portraits from Wikidata P18
+npm run graph:enrich                      # fill missing era, genres and origin from Wikidata
 npm run graph:verify -- --limit=200       # optional: add Wikipedia citations
 npm run graph:discover -- --limit=200     # optional: mine influence/legacy sections
 npm run check:db
@@ -175,6 +178,7 @@ npm run check:db
 - `graph:publish` selects the giant connected component, keeps one artist per normalized name, publishes the core and its edges, and repairs any puzzle pair that the larger graph made adjacent. Artists already published keep a 2,000-point head start, so the playable set turns over gradually; a famous act known only from Wikipedia discovery still replaces a much more obscure published artist.
 - `graph:score` recomputes the artist-level obscurity score used to keep practice pairs and suggestions guessable. `graph:publish` runs it automatically.
 - `graph:images` reads the Wikidata P18 claim, asks Commons for the real file width, retries soft files through the English Wikipedia page image, and keeps the sharpest version it finds (served as an 800px thumbnail). Low-resolution portraits are kept on purpose — a slightly blurry photo reads better than a monogram — and `image_width` records the delivered size so soft files can be filtered again later.
+- `graph:enrich` fills what the AllMusic import cannot: era from P569/P570 (born/died) or P571/P576 (founded/dissolved), genres from P136, and origin from P495/P27. It only touches missing fields unless `--refresh` is passed, so curated and imported values stay authoritative. Wikipedia-discovered artists are the main audience.
 - `graph:verify` reads Wikipedia articles, stores per-edge citations with revision ids and quotes, and upgrades `dataset` edges to `verified`.
 - `graph:discover` mines Wikipedia influence and legacy sections for new artists and edges, inserting them as candidates and drafts with citations. See [Wikipedia section discovery](#wikipedia-section-discovery).
 
@@ -252,6 +256,7 @@ scripts/export.ts             Postgres -> private exports/
 scripts/import-graph.ts       ICM/AllMusic candidates -> Postgres
 scripts/resolve-identities.ts Wikidata / MusicBrainz identity resolution
 scripts/fetch-images.ts       Wikidata P18 portraits -> artists.image_url
+scripts/enrich-artists.ts     Wikidata era, genres and origin for missing fields
 scripts/fetch-members.ts      Wikidata band membership -> band_members
 scripts/inherit-influences.ts member influences -> inferred band edges
 scripts/publish-graph.ts      select and publish the playable core
