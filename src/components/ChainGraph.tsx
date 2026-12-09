@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useEffect,
   useLayoutEffect,
   useMemo,
   useReducer,
@@ -8,7 +9,22 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import { makeStyles, mergeClasses, tokens } from "@fluentui/react-components";
 import type { Artist, BoardMove, Influence } from "@/lib/engine/types";
+
+export type ChainInspection = {
+  artist: Artist;
+  role: Role;
+  detached: boolean;
+  links: {
+    key: string;
+    otherId: string;
+    otherName: string;
+    outgoing: boolean;
+    note?: string;
+  }[];
+  note?: string;
+} | null;
 
 type ChainGraphProps = {
   start: Artist;
@@ -17,6 +33,8 @@ type ChainGraphProps = {
   edges: Influence[];
   solved: boolean;
   winPath: string[] | null;
+  /** Reports the hovered or selected artist so the shell can render an inspector. */
+  onInspect?: (inspection: ChainInspection) => void;
 };
 
 type Role = "start" | "target" | "mid";
@@ -59,9 +77,9 @@ type SimNode = GraphNode & {
   phase: number;
 };
 
-const PAD = 32;
+const PAD = 40;
 const EDGE_PAD = 5;
-const NODE_GAP = 14;
+const NODE_GAP = 16;
 
 // Force model. Values are tuned for a canvas a few hundred pixels wide.
 const DAMPING = 0.9;
@@ -76,9 +94,9 @@ const DRIFT_RAMP = 90;
 const DRIFT_FORCE = 0.018;
 
 const STROKE = {
-  dim: "rgba(242, 234, 216, 0.20)",
-  hot: "rgba(232, 163, 61, 0.85)",
-  win: "rgba(182, 227, 107, 0.85)",
+  dim: "rgba(31, 35, 40, 0.16)",
+  hot: "rgba(31, 111, 235, 0.78)",
+  win: "rgba(15, 118, 110, 0.9)",
 };
 
 function clamp(value: number, min: number, max: number): number {
@@ -86,8 +104,8 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 function heightFor(width: number): number {
-  if (!width) return 350;
-  return Math.round(clamp(width * 0.6, 330, 520));
+  if (!width) return 380;
+  return Math.round(clamp(width * 0.62, 380, 560));
 }
 
 function dimensionsFor(name: string, role: Role, compact = false) {
@@ -546,6 +564,83 @@ function roleTag(role: Role): string {
   return "on the board";
 }
 
+/**
+ * Bubbles are soft cards drawn with Fluent tokens: white paper, a hairline
+ * stroke, a gentle ambient shadow. Azure marks the start, teal the target.
+ */
+const useBubbleStyles = makeStyles({
+  bubble: {
+    position: "absolute",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: "0 8px",
+    border: `1px solid ${tokens.colorNeutralStroke1}`,
+    borderRadius: "16px",
+    backgroundColor: tokens.colorNeutralBackground1,
+    color: tokens.colorNeutralForeground1,
+    boxShadow: tokens.shadow4,
+    userSelect: "none",
+    touchAction: "none",
+    outline: "none",
+    transitionProperty: "box-shadow, border-color, opacity",
+    transitionDuration: tokens.durationNormal,
+    transitionTimingFunction: tokens.curveEasyEase,
+    "&:hover": {
+      border: "1px solid #b9c6d8",
+      boxShadow: tokens.shadow8,
+    },
+    "&:focus-visible": {
+      outline: `2px solid ${tokens.colorStrokeFocus2}`,
+      outlineOffset: "2px",
+    },
+  },
+  detached: {
+    border: `1px dashed ${tokens.colorNeutralStrokeAccessible}`,
+    backgroundColor: "rgba(255,255,255,0.78)",
+    boxShadow: tokens.shadow2,
+  },
+  start: {
+    border: "1px solid #c3d9ff",
+    backgroundImage: "linear-gradient(180deg, #f0f6ff 0%, #ffffff 82%)",
+  },
+  target: {
+    border: "1px solid #b9e6df",
+    backgroundImage: "linear-gradient(180deg, #ecfaf7 0%, #ffffff 82%)",
+  },
+  win: {
+    border: "1px solid #8fd3c8",
+    boxShadow: "0 0 0 3px rgba(15,118,110,0.08), 0 12px 30px rgba(15,118,110,0.10)",
+  },
+  active: {
+    border: "1px solid #84b3f5",
+    boxShadow: "0 0 0 3px rgba(31,111,235,0.13), 0 14px 34px rgba(31,35,40,0.12)",
+  },
+  muted: {
+    opacity: 0.42,
+  },
+  name: {
+    fontFamily: "var(--font-display)",
+    lineHeight: 1.12,
+    letterSpacing: "-0.01em",
+    maxWidth: "100%",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    padding: "0 2px",
+  },
+  dot: {
+    width: "6px",
+    height: "6px",
+    borderRadius: "999px",
+    flexShrink: 0,
+    marginBottom: "3px",
+  },
+  dotStart: { backgroundColor: "#1f6feb" },
+  dotTarget: { backgroundColor: "#0f766e" },
+  dotMid: { backgroundColor: "#b3bcc8" },
+});
+
 export default function ChainGraph({
   start,
   target,
@@ -553,7 +648,9 @@ export default function ChainGraph({
   edges,
   solved,
   winPath,
+  onInspect,
 }: ChainGraphProps) {
+  const bubble = useBubbleStyles();
   const [hovered, setHovered] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [width, setWidth] = useState(0);
@@ -666,6 +763,29 @@ export default function ChainGraph({
 
   const activeNote = activeLinks.find((link) => link.note)?.note;
 
+  // Feed the studio inspector. The shell owns the panel, the board owns hover
+  // and selection, so the two stay in sync without lifting the graph state.
+  useEffect(() => {
+    if (!onInspect) return;
+    if (!activeNode) {
+      onInspect(null);
+      return;
+    }
+    onInspect({
+      artist: activeNode.artist,
+      role: activeNode.role,
+      detached: activeNode.detached,
+      links: activeLinks.map((link) => ({
+        key: link.key,
+        otherId: link.otherId,
+        otherName: nodeById.get(link.otherId)?.artist.name ?? link.otherId,
+        outgoing: link.outgoing,
+        note: link.note,
+      })),
+      note: activeNote,
+    });
+  }, [activeNode, activeId, activeLinks, activeNote, onInspect]);
+
   // Decorative hint when the board is still empty.
   const startNode = nodeById.get(start.id);
   const targetNode = nodeById.get(target.id);
@@ -688,11 +808,6 @@ export default function ChainGraph({
       mid: { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 },
     };
   }
-
-  const detailText =
-    moves.length === 0
-      ? "Add an artist with a documented influence link to the start or the target, then keep building until the ends meet."
-      : "Arrows point from the influencer to the influenced. Select a name to inspect its links, or drag it to rearrange the web.";
 
   const beginDrag = (event: ReactPointerEvent<HTMLButtonElement>, node: SimNode) => {
     if (node.pinned) return;
@@ -760,8 +875,8 @@ export default function ChainGraph({
   };
 
   return (
-    <section aria-label="Influence web" className="mt-6">
-      <div className="graph-paper overflow-hidden rounded-2xl border border-bone/12 bg-ink/40">
+    <section aria-label="Influence web" className="relative">
+      <div className="graph-paper relative overflow-hidden rounded-3xl border border-line">
         <div ref={wrapperRef} className="relative w-full" style={{ height }}>
           {width ? (
             <>
@@ -783,7 +898,7 @@ export default function ChainGraph({
                     orient="auto-start-reverse"
                     markerUnits="userSpaceOnUse"
                   >
-                    <path d="M 0 0 L 9 5 L 0 10 Z" fill="#7a7363" />
+                    <path d="M 0 0 L 9 5 L 0 10 Z" fill="#aeb6c1" />
                   </marker>
                   <marker
                     id="lineage-arrow-hot"
@@ -795,7 +910,7 @@ export default function ChainGraph({
                     orient="auto-start-reverse"
                     markerUnits="userSpaceOnUse"
                   >
-                    <path d="M 0 0 L 9 5 L 0 10 Z" fill="#e8a33d" />
+                    <path d="M 0 0 L 9 5 L 0 10 Z" fill="#1f6feb" />
                   </marker>
                   <marker
                     id="lineage-arrow-win"
@@ -807,7 +922,7 @@ export default function ChainGraph({
                     orient="auto-start-reverse"
                     markerUnits="userSpaceOnUse"
                   >
-                    <path d="M 0 0 L 9 5 L 0 10 Z" fill="#b6e36b" />
+                    <path d="M 0 0 L 9 5 L 0 10 Z" fill="#0f766e" />
                   </marker>
                 </defs>
 
@@ -818,7 +933,7 @@ export default function ChainGraph({
                       y1={emptyHint.from.y}
                       x2={emptyHint.to.x}
                       y2={emptyHint.to.y}
-                      stroke="rgba(242, 234, 216, 0.16)"
+                      stroke="rgba(31, 35, 40, 0.18)"
                       strokeWidth={1.2}
                       strokeDasharray="2 9"
                       strokeLinecap="round"
@@ -827,8 +942,8 @@ export default function ChainGraph({
                       cx={emptyHint.mid.x}
                       cy={emptyHint.mid.y}
                       r={11}
-                      fill="#141310"
-                      stroke="rgba(242, 234, 216, 0.16)"
+                      fill="#ffffff"
+                      stroke="rgba(31, 35, 40, 0.14)"
                     />
                     <text
                       x={emptyHint.mid.x}
@@ -836,7 +951,7 @@ export default function ChainGraph({
                       textAnchor="middle"
                       dominantBaseline="central"
                       fontSize={11}
-                      fill="rgba(232, 163, 61, 0.75)"
+                      fill="rgba(31, 111, 235, 0.8)"
                       fontFamily="ui-monospace, monospace"
                     >
                       ?
@@ -900,20 +1015,6 @@ export default function ChainGraph({
                 const isNeighbour = !neighbours || neighbours.has(node.id);
                 const isWin = solved && winIds.has(node.id);
 
-                const roleClass = node.detached
-                  ? "border-dashed border-bone/25 bg-coal/60"
-                  : node.role === "start"
-                    ? "border-ember/45 bg-gradient-to-b from-ember/[0.12] to-coal"
-                    : node.role === "target"
-                      ? "border-acid/40 bg-gradient-to-b from-acid/[0.10] to-coal"
-                      : "border-bone/15 bg-coal/95";
-
-                const stateClass = isActive
-                  ? "border-ember/70 ring-1 ring-ember/30"
-                  : isWin
-                    ? "border-acid/45"
-                    : "";
-
                 return (
                   <button
                     key={node.id}
@@ -949,11 +1050,23 @@ export default function ChainGraph({
                     title={`${node.artist.name}${
                       node.artist.genres.length ? ` — ${node.artist.genres.join(", ")}` : ""
                     }${node.pinned ? "" : " · drag to reposition"}`}
-                    className={`animate-rise absolute flex touch-none select-none items-center justify-center rounded-xl border px-2 text-center outline-none transition duration-200 focus-visible:ring-2 focus-visible:ring-ember/60 ${
-                      node.pinned ? "cursor-default" : "cursor-grab active:cursor-grabbing"
-                    } ${isNeighbour ? "" : "opacity-45"} ${
-                      isWin ? "shadow-[0_0_26px_rgba(182,227,107,0.13)]" : ""
-                    } ${roleClass} ${stateClass}`}
+                    className={mergeClasses(
+                      bubble.bubble,
+                      "animate-rise",
+                      node.pinned
+                        ? "cursor-default"
+                        : "cursor-grab active:cursor-grabbing",
+                      node.detached
+                        ? bubble.detached
+                        : node.role === "start"
+                          ? bubble.start
+                          : node.role === "target"
+                            ? bubble.target
+                            : undefined,
+                      !isNeighbour && bubble.muted,
+                      isWin && bubble.win,
+                      isActive && bubble.active,
+                    )}
                     style={{
                       left: node.x - node.width / 2,
                       top: node.y - node.height / 2,
@@ -961,20 +1074,32 @@ export default function ChainGraph({
                       height: node.height,
                     }}
                   >
-                    <span className="pointer-events-none flex h-full w-full flex-col items-center justify-center gap-0.5 px-1">
+                    <span className="pointer-events-none flex h-full w-full flex-col items-center justify-center gap-0.5 px-1 text-center">
                       {node.role !== "mid" ? (
                         <span className="sr-only">{roleTag(node.role)}</span>
                       ) : null}
                       <span
-                        className={`max-w-full truncate font-display leading-tight text-bone ${
-                          compact
+                        aria-hidden="true"
+                        className={mergeClasses(
+                          bubble.dot,
+                          node.role === "start"
+                            ? bubble.dotStart
+                            : node.role === "target"
+                              ? bubble.dotTarget
+                              : bubble.dotMid,
+                        )}
+                      />
+                      <span
+                        className={mergeClasses(bubble.name, "text-ink")}
+                        style={{
+                          fontSize: compact
                             ? node.role === "mid"
-                              ? "text-[11px]"
-                              : "text-[13px]"
+                              ? 11
+                              : 13
                             : node.role === "mid"
-                              ? "text-[14px]"
-                              : "text-[17px]"
-                        }`}
+                              ? 14
+                              : 17,
+                        }}
                       >
                         {node.artist.name}
                       </span>
@@ -985,56 +1110,6 @@ export default function ChainGraph({
             </>
           ) : null}
         </div>
-      </div>
-
-      <div className="mt-3 min-h-[78px] rounded-xl border border-bone/10 bg-ash/40 px-4 py-3">
-        {activeNode ? (
-          <div>
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <p className="font-display text-lg leading-tight text-bone">
-                {activeNode.artist.name}
-              </p>
-            </div>
-            {activeNode.artist.genres.length || activeNode.artist.era ? (
-              <p className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-parchment/40">
-                {activeNode.artist.genres.join(" / ")}
-                {activeNode.artist.era ? ` · ${activeNode.artist.era}` : ""}
-                {activeNode.artist.origin ? ` · ${activeNode.artist.origin}` : ""}
-              </p>
-            ) : null}
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {activeLinks.length ? (
-                activeLinks.map((link) => (
-                  <button
-                    key={link.key}
-                    type="button"
-                    onClick={() => setSelected(link.otherId)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-bone/10 bg-ink/40 px-2.5 py-1 text-[11px] text-parchment/70 transition hover:border-ember/40 hover:text-bone"
-                  >
-                    <span className="font-mono text-[10px] text-ember/90">
-                      {link.outgoing ? "→" : "←"}
-                    </span>
-                    {link.outgoing ? "influenced" : "influenced by"}{" "}
-                    <span className="text-bone/90">
-                      {nodeById.get(link.otherId)?.artist.name ?? link.otherId}
-                    </span>
-                  </button>
-                ))
-              ) : (
-                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-parchment/35">
-                  No links placed yet
-                </span>
-              )}
-            </div>
-            {activeNote ? (
-              <p className="mt-2 text-[11px] leading-relaxed text-parchment/40">↳ {activeNote}</p>
-            ) : null}
-          </div>
-        ) : (
-          <p className="font-mono text-[10px] uppercase leading-relaxed tracking-[0.16em] text-parchment/40">
-            {detailText}
-          </p>
-        )}
       </div>
     </section>
   );

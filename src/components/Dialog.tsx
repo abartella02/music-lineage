@@ -1,7 +1,17 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
+import {
+  Button,
+  Dialog as FluentDialog,
+  DialogBody,
+  DialogContent,
+  DialogSurface,
+  DialogTitle,
+  makeStyles,
+  tokens,
+} from "@fluentui/react-components";
+import { Dismiss24Regular } from "@fluentui/react-icons";
 
 type DialogProps = {
   open: boolean;
@@ -11,58 +21,102 @@ type DialogProps = {
   children: ReactNode;
 };
 
+const useStyles = makeStyles({
+  surface: {
+    width: "calc(100vw - 32px)",
+    maxWidth: "560px",
+    maxHeight: "min(90vh, 900px)",
+    padding: 0,
+    overflow: "hidden",
+    borderRadius: "22px",
+    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    backgroundColor: tokens.colorNeutralBackground1,
+    boxShadow: "0 24px 80px rgba(31, 35, 40, 0.18)",
+  },
+  body: {
+    padding: 0,
+    gap: 0,
+    maxHeight: "min(90vh, 900px)",
+    overflowY: "auto",
+  },
+  header: {
+    display: "flex",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: "16px",
+    padding: "22px 24px 16px",
+    borderBottom: `1px solid ${tokens.colorNeutralStroke3}`,
+    backgroundImage:
+      "radial-gradient(120% 140% at 0% 0%, rgba(31,111,235,0.07), transparent 55%), radial-gradient(90% 120% at 100% 0%, rgba(124,111,214,0.06), transparent 58%)",
+  },
+  titleBlock: {
+    margin: 0,
+    display: "flex",
+    flexDirection: "column",
+    gap: "6px",
+    minWidth: 0,
+  },
+  eyebrow: {
+    fontFamily: "var(--font-mono)",
+    fontSize: "10px",
+    letterSpacing: "0.22em",
+    textTransform: "uppercase",
+    color: "#1557c0",
+  },
+  title: {
+    fontFamily: "var(--font-display)",
+    fontSize: "clamp(26px, 5vw, 32px)",
+    lineHeight: 1.02,
+    letterSpacing: "-0.015em",
+    color: tokens.colorNeutralForeground1,
+  },
+  close: {
+    flexShrink: 0,
+    color: tokens.colorNeutralForeground3,
+  },
+  content: {
+    padding: "20px 24px 24px",
+  },
+});
+
 export default function Dialog({ open, onClose, title, eyebrow, children }: DialogProps) {
+  const styles = useStyles();
+
+  // Fluent handles focus trapping and Escape; keep the page itself still too.
   useEffect(() => {
     if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
-      document.removeEventListener("keydown", onKey);
       document.body.style.overflow = previous;
     };
-  }, [open, onClose]);
-
-  if (!open) return null;
+  }, [open]);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
+    <FluentDialog
+      open={open}
+      onOpenChange={(_, data) => {
+        if (!data.open) onClose();
+      }}
     >
-      <button
-        type="button"
-        aria-label="Close dialog"
-        onClick={onClose}
-        className="absolute inset-0 h-full w-full cursor-default bg-ink/80 backdrop-blur-sm"
-        tabIndex={-1}
-      />
-      <div className="animate-rise relative z-10 max-h-[90vh] w-full max-w-lg overflow-y-auto scrollbar-thin rounded-2xl border border-bone/15 bg-coal shadow-card">
-        <div className="flex items-start justify-between gap-4 border-b border-bone/10 px-6 pb-4 pt-5">
-          <div>
-            {eyebrow ? (
-              <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-ember">
-                {eyebrow}
-              </p>
-            ) : null}
-            <h2 className="mt-1 font-display text-3xl leading-none text-bone">{title}</h2>
+      <DialogSurface className={styles.surface} aria-label={title}>
+        <DialogBody className={styles.body}>
+          <div className={styles.header}>
+            <DialogTitle className={styles.titleBlock}>
+              {eyebrow ? <span className={styles.eyebrow}>{eyebrow}</span> : null}
+              <span className={styles.title}>{title}</span>
+            </DialogTitle>
+            <Button
+              appearance="subtle"
+              aria-label="Close dialog"
+              icon={<Dismiss24Regular />}
+              className={styles.close}
+              onClick={onClose}
+            />
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-full border border-bone/15 px-2.5 py-1 font-mono text-xs text-parchment/70 transition hover:border-bone/40 hover:text-bone"
-            aria-label="Close"
-          >
-            ✕
-          </button>
-        </div>
-        <div className="px-6 py-5">{children}</div>
-      </div>
-    </div>
+          <DialogContent className={styles.content}>{children}</DialogContent>
+        </DialogBody>
+      </DialogSurface>
+    </FluentDialog>
   );
 }

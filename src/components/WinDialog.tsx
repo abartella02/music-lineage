@@ -1,6 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import {
+  Badge,
+  Body1,
+  Button,
+  Caption1,
+  Divider,
+  Subtitle2,
+  makeStyles,
+  tokens,
+} from "@fluentui/react-components";
 import Dialog from "./Dialog";
 import type { PathStep } from "@/lib/engine/types";
 import type { Stats } from "@/lib/storage";
@@ -50,6 +60,47 @@ function useCountdown(active: boolean): string {
   return label;
 }
 
+const useStyles = makeStyles({
+  heading: {
+    color: tokens.colorNeutralForeground2,
+    fontFamily: "var(--font-mono)",
+    fontSize: "11px",
+    letterSpacing: "0.16em",
+    textTransform: "uppercase",
+  },
+  path: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: "8px",
+  },
+  arrow: {
+    color: tokens.colorBrandForeground1,
+    fontFamily: "var(--font-mono)",
+  },
+  stats: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: "8px",
+  },
+  countdown: {
+    color: tokens.colorNeutralForeground3,
+    fontFamily: "var(--font-mono)",
+    fontSize: "11px",
+    letterSpacing: "0.12em",
+    textTransform: "uppercase",
+  },
+  primary: {
+    width: "100%",
+  },
+  actions: {
+    display: "grid",
+    gridTemplateColumns: "1fr 1fr",
+    gap: "8px",
+  },
+});
+
 export default function WinDialog({
   open,
   onClose,
@@ -66,6 +117,7 @@ export default function WinDialog({
 }: WinDialogProps) {
   const [copied, setCopied] = useState(false);
   const countdown = useCountdown(open && !practice);
+  const styles = useStyles();
 
   useEffect(() => {
     if (!open) setCopied(false);
@@ -91,77 +143,79 @@ export default function WinDialog({
       eyebrow={practice ? "Practice pair" : `Daily #${number ?? "—"}`}
       title={title}
     >
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <p className="font-mono text-xs uppercase tracking-[0.18em] text-parchment/60">
-            {solved
-              ? `${moves} ${moves === 1 ? "move" : "moves"}`
-              : `${moves} ${moves === 1 ? "move" : "moves"} made`}
-            <span className="mx-2 text-bone/25">/</span>
-            par {par}
-          </p>
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <Subtitle2 className={styles.heading}>
+            {moves} {moves === 1 ? "move" : "moves"}
+            {!solved ? " made" : ""} · par {par}
+          </Subtitle2>
           {hints > 0 ? (
-            <p className="font-mono text-xs uppercase tracking-[0.18em] text-ember/80">
+            <Badge appearance="tint" color="warning" shape="rounded" size="small">
               {hints} {hints === 1 ? "hint" : "hints"}
-            </p>
+            </Badge>
           ) : null}
         </div>
 
         <div>
-          <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.28em] text-parchment/45">
+          <Caption1 className={`mb-2.5 block ${styles.heading}`}>
             {solved ? "Your chain" : "Shortest route"}
-          </p>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
+          </Caption1>
+          <div className={styles.path}>
             {path.map((step, position) => (
               <span key={`${step.id}-${position}`} className="flex items-center gap-2">
-                {position > 0 ? <span className="font-mono text-ember/80">→</span> : null}
-                <span className="rounded-full border border-bone/15 bg-ash px-3 py-1 text-sm text-bone">
+                {position > 0 ? <span className={styles.arrow}>→</span> : null}
+                <Badge
+                  appearance={position === 0 || position === path.length - 1 ? "tint" : "outline"}
+                  color={position === 0 || position === path.length - 1 ? "brand" : "subtle"}
+                  shape="rounded"
+                  size="large"
+                >
                   {step.name}
-                </span>
+                </Badge>
               </span>
             ))}
           </div>
         </div>
 
         {stats && !practice ? (
-          <div className="flex items-center gap-4 border-y border-bone/10 py-3 font-mono text-[11px] uppercase tracking-[0.18em] text-parchment/60">
-            <span>
-              <span className="text-ember">🔥</span> {stats.streak} streak
-            </span>
-            <span>{stats.solved} solved</span>
-            <span>best {stats.maxStreak}</span>
-          </div>
+          <>
+            <Divider appearance="subtle" />
+            <div className={styles.stats}>
+              <Badge appearance="tint" color="brand" shape="rounded" size="medium">
+                {stats.streak} streak
+              </Badge>
+              <Badge appearance="outline" shape="rounded" size="medium">
+                {stats.solved} solved
+              </Badge>
+              <Badge appearance="outline" shape="rounded" size="medium">
+                best {stats.maxStreak}
+              </Badge>
+            </div>
+          </>
         ) : null}
 
         {!practice ? (
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-parchment/45">
-            Next puzzle in <span className="text-bone/80">{countdown}</span> UTC
-          </p>
+          <Body1 as="p" className={`block ${styles.countdown}`}>
+            Next puzzle in <span className="font-semibold text-ink">{countdown}</span> UTC
+          </Body1>
         ) : null}
 
-        <div className="flex flex-col gap-2">
-          <button
-            type="button"
+        <div className="flex flex-col gap-2.5">
+          <Button
+            appearance="primary"
+            size="large"
+            className={styles.primary}
             onClick={copy}
-            className="w-full rounded-xl bg-bone px-5 py-3 text-sm font-semibold text-ink transition hover:bg-parchment"
           >
             {copied ? "Copied to clipboard ✓" : "Copy result"}
-          </button>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={onPractice}
-              className="rounded-xl border border-bone/15 px-4 py-2.5 text-sm text-bone transition hover:border-bone/35 hover:bg-ash"
-            >
+          </Button>
+          <div className={styles.actions}>
+            <Button appearance="secondary" onClick={onPractice}>
               Practice pair
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-xl border border-bone/15 px-4 py-2.5 text-sm text-parchment/75 transition hover:border-bone/35 hover:text-bone"
-            >
+            </Button>
+            <Button appearance="subtle" onClick={onClose}>
               Back to board
-            </button>
+            </Button>
           </div>
         </div>
       </div>

@@ -4,6 +4,28 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
 import {
+  Badge,
+  Button,
+  Card,
+  Caption1,
+  Divider,
+  Input,
+  Spinner,
+  Subtitle1,
+  Subtitle2,
+  Tab,
+  TabList,
+} from "@fluentui/react-components";
+import {
+  ArrowRight16Regular,
+  ArrowUndo20Regular,
+  ArrowUpRight16Regular,
+  CheckmarkCircle20Filled,
+  Fire20Filled,
+  Lightbulb20Regular,
+  QuestionCircle20Regular,
+} from "@fluentui/react-icons";
+import {
   newPracticeBoardAction,
   playerStatsAction,
   requestHintAction,
@@ -28,7 +50,7 @@ import {
   type Stats,
 } from "@/lib/storage";
 import { BUCKET_TONES } from "./bucket-tones";
-import ChainGraph from "./ChainGraph";
+import ChainGraph, { type ChainInspection } from "./ChainGraph";
 import HowToPlay from "./HowToPlay";
 import Logo from "./Logo";
 import WinDialog from "./WinDialog";
@@ -46,12 +68,15 @@ export type DailyProps = {
 
 const MAX_HINTS = 3;
 
-/**
- * Difficulty colours. Idle pills stay muted; the true colour appears on hover
- * and stays on the selected pill. Full class strings so Tailwind keeps them.
- */
 function makeSession(board: BoardState, number: number | null): Session {
   return { number, board, hints: 0, gaveUp: false };
+}
+
+function roleLabel(inspection: ChainInspection): string {
+  if (!inspection) return "";
+  if (inspection.role === "start") return "Start artist";
+  if (inspection.role === "target") return "Target artist";
+  return inspection.detached ? "Not linked yet" : "On the board";
 }
 
 export default function Game(props: DailyProps) {
@@ -72,6 +97,7 @@ export default function Game(props: DailyProps) {
   const [showHelp, setShowHelp] = useState(false);
   const [showResult, setShowResult] = useState(false);
   const [confirmGiveUp, setConfirmGiveUp] = useState(false);
+  const [inspection, setInspection] = useState<ChainInspection>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const session = mode === "practice" ? practice ?? daily : daily;
@@ -364,337 +390,646 @@ export default function Game(props: DailyProps) {
 
   const hintsLeft = Math.max(0, MAX_HINTS - session.hints);
 
+  const statusBadge = solved
+    ? { label: "Chain closed", color: "success" as const }
+    : session.gaveUp
+      ? { label: "Route revealed", color: "warning" as const }
+      : { label: mode === "practice" ? "Practice" : "In progress", color: "informative" as const };
+
+  const heroTitle = solved
+    ? "A line, closed."
+    : session.gaveUp
+      ? "The route, revealed."
+      : "Find the line between two artists.";
+
+  const bucketLabel = PRACTICE_BUCKET_LABELS[session.board.bucket ?? bucket];
+
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="border-b border-bone/10">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
+      <header className="sticky top-0 z-40 border-b border-line/80 bg-white/85 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center gap-2 px-4 sm:gap-3 sm:px-6">
+          <Link href="/" aria-label="Lineage home" className="flex items-center gap-3">
             <Logo />
-            <div>
-              <h1 className="font-display text-2xl leading-none tracking-tight text-bone">
+            <span className="hidden sm:block">
+              <span className="block font-display text-[22px] leading-none tracking-tight text-ink">
                 Lineage
-              </h1>
-              <p className="mt-1 whitespace-nowrap font-mono text-[8px] uppercase tracking-[0.22em] text-parchment/45 sm:text-[9px] sm:tracking-[0.32em]">
-                Daily influence chain
-              </p>
-            </div>
+              </span>
+              <span className="mt-1 block font-mono text-[8px] uppercase tracking-[0.3em] text-faint">
+                Influence studio
+              </span>
+            </span>
+          </Link>
+
+          <div className="mx-auto flex items-center">
+            <TabList
+              selectedValue={mode}
+              onTabSelect={(_, data) => {
+                void switchMode(data.value as "daily" | "practice");
+              }}
+              size="small"
+            >
+              <Tab value="daily">Daily</Tab>
+              <Tab value="practice">Practice</Tab>
+            </TabList>
           </div>
-          <div className="ml-auto flex items-center gap-2">
-            <button
-              type="button"
+
+          <div className="ml-auto flex items-center gap-1.5">
+            <Button
+              appearance="subtle"
+              size="small"
+              icon={<QuestionCircle20Regular />}
+              className="hidden text-slate sm:inline-flex"
               onClick={() => setShowHelp(true)}
-              className="hidden rounded-full border border-bone/15 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/70 transition hover:border-bone/35 hover:text-bone sm:block"
             >
               How to play
-            </button>
-            <Link
+            </Button>
+            <Button
+              as="a"
               href="/explore"
-              className="rounded-full border border-bone/15 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/70 transition hover:border-bone/35 hover:text-bone"
+              appearance="outline"
+              size="small"
+              icon={<ArrowUpRight16Regular />}
+              iconPosition="after"
+              className="rounded-full border-line bg-white text-graphite shadow-none"
             >
-              Explore
-            </Link>
-            <div className="flex rounded-full border border-bone/15 p-0.5">
-              <button
-                type="button"
-                onClick={() => void switchMode("daily")}
-                className={`rounded-full px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] transition ${
-                  mode === "daily" ? "bg-bone text-ink" : "text-parchment/60 hover:text-bone"
-                }`}
-              >
-                Daily
-              </button>
-              <button
-                type="button"
-                onClick={() => void switchMode("practice")}
-                className={`rounded-full px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] transition ${
-                  mode === "practice" ? "bg-bone text-ink" : "text-parchment/60 hover:text-bone"
-                }`}
-              >
-                Practice
-              </button>
-            </div>
+              <span className="hidden sm:inline">Explore</span>
+              <span className="sr-only sm:hidden">Explore</span>
+            </Button>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-20 pt-5 sm:px-6">
-        <div className="mb-4 flex items-end justify-between gap-4">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-ember">
-              {mode === "practice" ? "Practice pair" : `Daily #${session.number ?? "—"}`}
-            </p>
-            <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.18em] text-parchment/40">
-              {mode === "practice" ? "No streak · no wait" : setup.dateLabel}
-            </p>
-          </div>
-          <div className="text-right font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/50">
-            <p>
-              <span className="text-bone">{session.board.moves.length}</span>{" "}
-              {session.board.moves.length === 1 ? "move" : "moves"}
-            </p>
-            <p className="mt-1">
-              par <span className="text-bone/80">{session.board.par}</span>
-            </p>
-          </div>
-        </div>
-
-        {mode === "practice" ? (
-          <div className="mb-3 flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 font-mono text-[9px] uppercase tracking-[0.22em] text-parchment/35">
-              Difficulty
-            </span>
-            {PRACTICE_BUCKET_IDS.map((id) => {
-              const tone = BUCKET_TONES[id];
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => void chooseBucket(id)}
-                  disabled={pending}
-                  aria-pressed={bucket === id}
-                  className={`rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.16em] transition disabled:opacity-40 ${
-                    bucket === id
-                      ? tone.active
-                      : `border-bone/10 text-parchment/45 ${tone.hover}`
-                  }`}
-                >
-                  {PRACTICE_BUCKET_LABELS[id]}
-                </button>
-              );
-            })}
-          </div>
-        ) : null}
-
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-y border-bone/10 py-3">
-          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-parchment/50">
-            {finished ? (
-              <span className={solved ? "text-acid" : "text-ember"}>
-                {solved ? "Chain closed" : "Route revealed"}
+      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-40 pt-6 sm:px-6 lg:pb-10">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge appearance="tint" color="brand" shape="rounded" size="medium">
+                {mode === "practice" ? "Practice pair" : `Daily #${session.number ?? "—"}`}
+              </Badge>
+              <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-faint">
+                {mode === "practice" ? "No streak · no wait" : setup.dateLabel}
               </span>
-            ) : (
-              "Link to any name already placed"
-            )}
-          </p>
-          <div className="flex items-center gap-2">
-            {mode === "practice" && !finished ? (
-              <button
-                type="button"
-                onClick={() => void startPractice()}
-                disabled={pending}
-                className="rounded-full px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-parchment/35 transition hover:text-bone disabled:opacity-35"
-              >
-                New pair
-              </button>
-            ) : null}
-            {!finished ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => void takeHint()}
-                  disabled={hintsLeft === 0 || pending}
-                  className="rounded-full border border-bone/15 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-parchment/70 transition hover:border-ember/50 hover:text-ember disabled:cursor-not-allowed disabled:opacity-35"
-                >
-                  Hint · {hintsLeft} left
-                </button>
-                {confirmGiveUp ? (
-                  <span className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => void giveUp()}
-                      disabled={pending}
-                      className="rounded-full border border-rust/50 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-rust transition hover:bg-rust/10 disabled:opacity-35"
-                    >
-                      {pending ? "Loading…" : "Show route"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmGiveUp(false)}
-                      className="px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-parchment/50 hover:text-bone"
-                    >
-                      Cancel
-                    </button>
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmGiveUp(true)}
-                    disabled={pending}
-                    className="rounded-full px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-parchment/35 transition hover:text-rust disabled:opacity-35"
-                  >
-                    Give up
-                  </button>
-                )}
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => void openResult()}
-                  disabled={pending}
-                  className="rounded-full border border-bone/20 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-bone transition hover:bg-ash disabled:opacity-35"
-                >
-                  View result
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void startPractice()}
-                  disabled={pending}
-                  className="rounded-full px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-parchment/50 transition hover:text-bone disabled:opacity-35"
-                >
-                  New pair
-                </button>
-              </>
-            )}
+            </div>
+            <h1 className="mt-2.5 font-display text-[27px] leading-[1.06] tracking-[-0.02em] text-ink sm:text-[34px]">
+              {heroTitle}
+            </h1>
+            <p className="mt-1.5 max-w-xl text-[13px] leading-relaxed text-slate">
+              Build a chain of documented influence. Hover or tap any name to inspect its
+              links, and drag a card to rearrange the board.
+            </p>
+          </div>
+          <div className="hidden items-center gap-2 sm:flex">
+            <Badge
+              appearance="outline"
+              shape="rounded"
+              size="large"
+              icon={<Fire20Filled />}
+              className="border-line bg-white text-graphite"
+            >
+              {mode === "daily" ? `${stats?.streak ?? 0} day streak` : bucketLabel}
+            </Badge>
           </div>
         </div>
 
-        {!finished && hints.length ? (
-          <div className="mt-4 space-y-2">
-            {hints.map((hint) => (
-              <div
-                key={hint.id}
-                role="status"
-                className="animate-rise rounded-xl border border-ember/25 bg-ember/[0.06] px-4 py-3 text-sm text-parchment/80"
-              >
-                <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ember">
-                  Hint
-                </span>{" "}
-                Try{" "}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setValue(hint.name);
-                    setError(null);
-                    setSuggestions([]);
-                    inputRef.current?.focus();
-                  }}
-                  className="font-semibold text-bone underline decoration-ember/50 underline-offset-2 hover:text-ember"
-                >
-                  {hint.name}
-                </button>
-                . It sits on a real path toward {session.board.target.name}.
-              </div>
-            ))}
-          </div>
-        ) : null}
-
-        <ChainGraph
-          start={session.board.start}
-          target={session.board.target}
-          moves={session.board.moves}
-          edges={session.board.edges}
-          solved={solved}
-          winPath={winPath}
-        />
-
-        <div className="mt-5">
-          {finished ? (
-            <div className="flex flex-col items-center justify-between gap-3 rounded-2xl border border-bone/15 bg-coal/95 px-4 py-3 shadow-card backdrop-blur sm:flex-row">
-              <p className="text-sm text-parchment/70">
-                {solved ? (
-                  <>
-                    <span className="font-semibold text-acid">Connected.</span>{" "}
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="min-w-0">
+            <section
+              aria-label="Puzzle board"
+              className="overflow-hidden rounded-[26px] border border-line bg-white shadow-card"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft px-4 py-3.5 sm:px-5">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <Badge
+                    appearance="tint"
+                    color="brand"
+                    shape="rounded"
+                    size="large"
+                    className="max-w-[42%] overflow-hidden"
+                    title={session.board.start.name}
+                  >
+                    {session.board.start.name}
+                  </Badge>
+                  <ArrowRight16Regular className="shrink-0 text-faint" />
+                  <Badge
+                    appearance="tint"
+                    color="success"
+                    shape="rounded"
+                    size="large"
+                    className="max-w-[42%] overflow-hidden"
+                    title={session.board.target.name}
+                  >
+                    {session.board.target.name}
+                  </Badge>
+                </div>
+                <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-faint">
+                  <span>
                     {session.board.moves.length}{" "}
                     {session.board.moves.length === 1 ? "move" : "moves"}
-                    {session.board.moves.length <= session.board.par ? " — a perfect line." : "."}
-                  </>
-                ) : (
-                  <>
-                    <span className="font-semibold text-ember">Route revealed.</span> Try another
-                    pair when you are ready.
-                  </>
-                )}
-              </p>
-              <div className="flex w-full gap-2 sm:w-auto">
-                <button
-                  type="button"
-                  onClick={() => void openResult()}
-                  disabled={pending}
-                  className="flex-1 rounded-xl bg-bone px-4 py-2.5 text-sm font-semibold text-ink transition hover:bg-parchment sm:flex-none"
-                >
-                  Result
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void startPractice()}
-                  disabled={pending}
-                  className="flex-1 rounded-xl border border-bone/15 px-4 py-2.5 text-sm text-bone transition hover:bg-ash sm:flex-none"
-                >
-                  New pair
-                </button>
+                  </span>
+                  <span className="text-faint/50">·</span>
+                  <span>par {session.board.par}</span>
+                </div>
               </div>
-            </div>
-          ) : (
-            <form
-              onSubmit={onSubmit}
-              className="rounded-2xl border border-bone/15 bg-coal/95 p-2 shadow-card backdrop-blur"
-            >
-              <div className="flex items-stretch gap-2">
-                <input
-                  ref={inputRef}
-                  value={value}
-                  onChange={(event) => {
-                    setValue(event.target.value);
-                    if (error) setError(null);
-                    if (suggestions.length) setSuggestions([]);
-                  }}
-                  placeholder="Add an artist…"
-                  aria-label="Add an artist"
-                  autoComplete="off"
-                  autoCapitalize="off"
-                  spellCheck={false}
-                  readOnly={pending}
-                  className="min-w-0 flex-1 rounded-xl bg-transparent px-3 py-3 text-base text-bone outline-none ring-0 read-only:opacity-50"
+
+              <div className="p-2 sm:p-3">
+                <ChainGraph
+                  start={session.board.start}
+                  target={session.board.target}
+                  moves={session.board.moves}
+                  edges={session.board.edges}
+                  solved={solved}
+                  winPath={winPath}
+                  onInspect={setInspection}
                 />
-                <button
-                  type="submit"
-                  disabled={pending}
-                  className="rounded-xl bg-bone px-5 py-3 text-sm font-semibold text-ink transition hover:bg-parchment disabled:opacity-50"
-                >
-                  {pending ? "Linking…" : "Link"}
-                </button>
               </div>
-              <div aria-live="polite">
-                {error ? (
-                  <div className="px-3 pb-2 pt-1">
-                    <p className="text-[12px] leading-relaxed text-rust">{error}</p>
-                    {suggestions.length ? (
-                      <div className="mt-2 flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/40">
-                          Did you mean
-                        </span>
-                        {suggestions.map((artist) => (
-                          <button
-                            key={artist.id}
-                            type="button"
-                            onClick={() => {
-                              setValue(artist.name);
-                              setError(null);
-                              setSuggestions([]);
-                              inputRef.current?.focus();
-                            }}
-                            className="rounded-full border border-bone/15 px-2.5 py-1 text-[11px] text-parchment/80 transition hover:border-ember/40 hover:text-bone"
-                          >
-                            {artist.name}
-                          </button>
-                        ))}
-                      </div>
-                    ) : null}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft px-4 py-3 sm:px-5">
+                <p className="flex items-center gap-2 text-[12px] text-slate">
+                  {solved ? (
+                    <CheckmarkCircle20Filled className="text-teal" />
+                  ) : (
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        finished ? "bg-amber" : "bg-azure animate-pulse-soft"
+                      }`}
+                    />
+                  )}
+                  {solved
+                    ? `${session.board.moves.length} ${
+                        session.board.moves.length === 1 ? "move" : "moves"
+                      }${session.board.moves.length <= session.board.par ? " — a perfect line." : "."}`
+                    : session.gaveUp
+                      ? "The shortest route is highlighted on the board."
+                      : "Link to any name already placed."}
+                </p>
+                <div className="flex items-center gap-2">
+                  {finished ? (
+                    <>
+                      <Button
+                        appearance="primary"
+                        size="small"
+                        onClick={() => void openResult()}
+                        disabled={pending}
+                      >
+                        View result
+                      </Button>
+                      <Button
+                        appearance="subtle"
+                        size="small"
+                        onClick={() => void startPractice()}
+                        disabled={pending}
+                      >
+                        New pair
+                      </Button>
+                    </>
+                  ) : mode === "practice" ? (
+                    <Button
+                      appearance="subtle"
+                      size="small"
+                      onClick={() => void startPractice()}
+                      disabled={pending}
+                    >
+                      New pair
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            </section>
+
+            {finished ? (
+              <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-2xl border border-line bg-white/80 px-4 py-3 shadow-soft sm:flex-row sm:items-center">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-teal-soft text-teal">
+                    <CheckmarkCircle20Filled />
+                  </span>
+                  <div>
+                    <p className="text-[13px] font-semibold text-ink">
+                      {solved ? "Chain closed." : "Route revealed."}
+                    </p>
+                    <p className="text-[12px] text-slate">
+                      {solved
+                        ? "Share your line, or try a fresh practice pair."
+                        : "Try another pair whenever you are ready."}
+                    </p>
                   </div>
+                </div>
+                <div className="flex w-full gap-2 sm:w-auto">
+                  <Button
+                    appearance="primary"
+                    className="flex-1 sm:flex-none"
+                    onClick={() => void openResult()}
+                    disabled={pending}
+                  >
+                    Result
+                  </Button>
+                  <Button
+                    appearance="secondary"
+                    className="flex-1 sm:flex-none"
+                    onClick={() => void startPractice()}
+                    disabled={pending}
+                  >
+                    New pair
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <form
+                onSubmit={onSubmit}
+                className="fixed inset-x-0 bottom-0 z-40 max-h-[46vh] overflow-y-auto border-t border-line bg-white/95 px-3 pb-[max(10px,env(safe-area-inset-bottom))] pt-2.5 shadow-[0_-10px_34px_rgba(31,35,40,0.08)] backdrop-blur-xl lg:static lg:mt-4 lg:max-h-none lg:overflow-visible lg:rounded-[20px] lg:border lg:bg-white lg:p-2.5 lg:shadow-card lg:backdrop-blur-none"
+              >
+                <div className="mx-auto flex w-full max-w-[1440px] items-center gap-2 lg:max-w-none">
+                  <Input
+                    ref={inputRef}
+                    value={value}
+                    onChange={(event) => {
+                      setValue(event.target.value);
+                      if (error) setError(null);
+                      if (suggestions.length) setSuggestions([]);
+                    }}
+                    placeholder="Add an artist…"
+                    aria-label="Add an artist"
+                    autoComplete="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                    readOnly={pending}
+                    size="large"
+                    className="min-w-0 flex-1"
+                  />
+                  <Button
+                    type="submit"
+                    appearance="primary"
+                    size="large"
+                    disabled={pending}
+                    className="shrink-0 px-5"
+                  >
+                    {pending ? (
+                      <>
+                        <Spinner size="tiny" />
+                        <span className="sr-only">Linking</span>
+                      </>
+                    ) : (
+                      "Link"
+                    )}
+                  </Button>
+                </div>
+                <div aria-live="polite" className="mx-auto w-full max-w-[1440px] lg:max-w-none">
+                  {error ? (
+                    <div className="px-1 pb-1 pt-2">
+                      <p className="text-[12px] leading-relaxed text-rose">{error}</p>
+                      {suggestions.length ? (
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                          <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-faint">
+                            Did you mean
+                          </span>
+                          {suggestions.map((artist) => (
+                            <Button
+                              key={artist.id}
+                              type="button"
+                              appearance="outline"
+                              size="small"
+                              shape="circular"
+                              className="border-line bg-white text-[11px] font-normal text-graphite"
+                              onClick={() => {
+                                setValue(artist.name);
+                                setError(null);
+                                setSuggestions([]);
+                                inputRef.current?.focus();
+                              }}
+                            >
+                              {artist.name}
+                            </Button>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              </form>
+            )}
+          </div>
+
+          <aside className="space-y-4 lg:sticky lg:top-[84px] lg:self-start">
+            <Card
+              appearance="outline"
+              className="rounded-[22px] border-line bg-white shadow-card"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <Caption1 className="font-mono uppercase tracking-[0.18em] text-faint">
+                    Session
+                  </Caption1>
+                  <Subtitle1 as="p" className="mt-1 font-display text-[21px] leading-tight text-ink">
+                    {mode === "practice" ? "Practice pair" : `Daily #${session.number ?? "—"}`}
+                  </Subtitle1>
+                </div>
+                <Badge
+                  appearance="tint"
+                  color={statusBadge.color}
+                  shape="rounded"
+                  size="small"
+                >
+                  {statusBadge.label}
+                </Badge>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div className="rounded-xl border border-line-soft bg-mist/70 px-3 py-2.5">
+                  <Caption1 className="block font-mono text-[9px] uppercase tracking-[0.14em] text-faint">
+                    Moves
+                  </Caption1>
+                  <p className="mt-0.5 font-display text-[22px] leading-none text-ink">
+                    {session.board.moves.length}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-line-soft bg-mist/70 px-3 py-2.5">
+                  <Caption1 className="block font-mono text-[9px] uppercase tracking-[0.14em] text-faint">
+                    Par
+                  </Caption1>
+                  <p className="mt-0.5 font-display text-[22px] leading-none text-ink">
+                    {session.board.par}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-line-soft bg-mist/70 px-3 py-2.5">
+                  <Caption1 className="block font-mono text-[9px] uppercase tracking-[0.14em] text-faint">
+                    Hints left
+                  </Caption1>
+                  <p className="mt-0.5 font-display text-[22px] leading-none text-ink">
+                    {hintsLeft}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-line-soft bg-mist/70 px-3 py-2.5">
+                  <Caption1 className="block font-mono text-[9px] uppercase tracking-[0.14em] text-faint">
+                    {mode === "daily" ? "Streak" : "Difficulty"}
+                  </Caption1>
+                  <p
+                    className={`mt-0.5 leading-none text-ink ${
+                      mode === "daily"
+                        ? "font-display text-[22px]"
+                        : "pt-1 font-mono text-[12px] uppercase tracking-[0.06em]"
+                    }`}
+                  >
+                    {mode === "daily" ? stats?.streak ?? 0 : bucketLabel}
+                  </p>
+                </div>
+              </div>
+
+              {mode === "daily" && stats ? (
+                <p className="font-mono text-[9px] uppercase tracking-[0.13em] text-faint">
+                  {stats.solved} solved · best {stats.maxStreak}
+                </p>
+              ) : null}
+
+              {mode === "practice" ? (
+                <div>
+                  <Caption1 className="mb-1.5 block font-mono text-[9px] uppercase tracking-[0.18em] text-faint">
+                    Difficulty
+                  </Caption1>
+                  <div className="flex flex-wrap gap-1.5">
+                    {PRACTICE_BUCKET_IDS.map((id) => {
+                      const tone = BUCKET_TONES[id];
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => void chooseBucket(id)}
+                          disabled={pending}
+                          aria-pressed={bucket === id}
+                          className={`rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.12em] transition disabled:opacity-40 ${
+                            bucket === id
+                              ? tone.active
+                              : `border-line bg-white text-slate ${tone.hover}`
+                          }`}
+                        >
+                          {PRACTICE_BUCKET_LABELS[id]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+
+              <Divider appearance="subtle" />
+
+              {finished ? (
+                <div className="flex flex-col gap-2">
+                  <Button
+                    appearance="primary"
+                    icon={<CheckmarkCircle20Filled />}
+                    onClick={() => void openResult()}
+                    disabled={pending}
+                  >
+                    View result
+                  </Button>
+                  <Button
+                    appearance="secondary"
+                    onClick={() => void startPractice()}
+                    disabled={pending}
+                  >
+                    New pair
+                  </Button>
+                </div>
+              ) : confirmGiveUp ? (
+                <div className="flex flex-col gap-2">
+                  <p className="text-[12px] leading-relaxed text-slate">
+                    Reveal the shortest route? This ends the board.
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      appearance="primary"
+                      onClick={() => void giveUp()}
+                      disabled={pending}
+                    >
+                      {pending ? (
+                        <>
+                          <Spinner size="tiny" />
+                          <span className="sr-only">Revealing route</span>
+                        </>
+                      ) : (
+                        "Show route"
+                      )}
+                    </Button>
+                    <Button
+                      appearance="subtle"
+                      onClick={() => setConfirmGiveUp(false)}
+                      disabled={pending}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    appearance="secondary"
+                    icon={<Lightbulb20Regular />}
+                    onClick={() => void takeHint()}
+                    disabled={hintsLeft === 0 || pending}
+                  >
+                    Hint · {hintsLeft}
+                  </Button>
+                  <Button
+                    appearance="subtle"
+                    icon={<ArrowUndo20Regular />}
+                    className="text-slate"
+                    onClick={() => setConfirmGiveUp(true)}
+                    disabled={pending}
+                  >
+                    Give up
+                  </Button>
+                </div>
+              )}
+            </Card>
+
+            {!finished && hints.length ? (
+              <Card
+                appearance="outline"
+                className="gap-2 rounded-[22px] border-amber/20 bg-[#fffaf0] shadow-soft"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-amber">
+                    <Lightbulb20Regular />
+                    <Subtitle2>Hints</Subtitle2>
+                  </div>
+                  <Badge appearance="tint" color="warning" shape="rounded" size="small">
+                    {hints.length}
+                  </Badge>
+                </div>
+                {hints.map((hint) => (
+                  <button
+                    key={hint.id}
+                    type="button"
+                    onClick={() => {
+                      setValue(hint.name);
+                      setError(null);
+                      setSuggestions([]);
+                      inputRef.current?.focus();
+                    }}
+                    className="rounded-xl border border-amber/15 bg-white/70 px-3 py-2 text-left text-[12px] leading-relaxed text-graphite transition hover:border-amber/40 hover:bg-white"
+                  >
+                    Try <span className="font-semibold text-ink">{hint.name}</span> — it sits
+                    on a real path toward {session.board.target.name}.
+                  </button>
+                ))}
+              </Card>
+            ) : null}
+
+            <Card
+              appearance="outline"
+              className="rounded-[22px] border-line bg-white shadow-card"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <Caption1 className="font-mono uppercase tracking-[0.18em] text-lavender-deep">
+                  Inspector
+                </Caption1>
+                {inspection ? (
+                  <Badge
+                    appearance="tint"
+                    color={
+                      inspection.role === "start"
+                        ? "brand"
+                        : inspection.role === "target"
+                          ? "success"
+                          : "subtle"
+                    }
+                    shape="rounded"
+                    size="small"
+                  >
+                    {roleLabel(inspection)}
+                  </Badge>
                 ) : null}
               </div>
-            </form>
-          )}
+
+              {inspection ? (
+                <div className="space-y-3">
+                  <div>
+                    <Subtitle1 as="p" className="font-display text-[22px] leading-tight text-ink">
+                      {inspection.artist.name}
+                    </Subtitle1>
+                    {inspection.artist.genres.length ||
+                    inspection.artist.era ||
+                    inspection.artist.origin ? (
+                      <Caption1 as="p" className="mt-1 block leading-relaxed text-slate">
+                        {inspection.artist.genres.slice(0, 3).join(" / ")}
+                        {inspection.artist.era ? ` · ${inspection.artist.era}` : ""}
+                        {inspection.artist.origin ? ` · ${inspection.artist.origin}` : ""}
+                      </Caption1>
+                    ) : null}
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {inspection.artist.genres.slice(0, 3).map((genre) => (
+                      <Badge
+                        key={genre}
+                        appearance="outline"
+                        shape="rounded"
+                        size="small"
+                        className="border-line text-graphite"
+                      >
+                        {genre}
+                      </Badge>
+                    ))}
+                    {inspection.artist.era ? (
+                      <Badge
+                        appearance="outline"
+                        shape="rounded"
+                        size="small"
+                        className="border-line text-slate"
+                      >
+                        {inspection.artist.era}
+                      </Badge>
+                    ) : null}
+                  </div>
+
+                  <Divider appearance="subtle" />
+
+                  <div className="space-y-1.5">
+                    {inspection.links.length ? (
+                      inspection.links.map((link) => (
+                        <div
+                          key={link.key}
+                          className="flex items-baseline gap-2 rounded-lg bg-mist/60 px-2 py-1.5"
+                        >
+                          <span className="font-mono text-[10px] text-azure">
+                            {link.outgoing ? "→" : "←"}
+                          </span>
+                          <span className="min-w-0 text-[12px] leading-snug text-graphite">
+                            {link.outgoing ? "influenced" : "influenced by"}{" "}
+                            <span className="font-semibold text-ink">{link.otherName}</span>
+                          </span>
+                        </div>
+                      ))
+                    ) : (
+                      <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-faint">
+                        No links placed yet
+                      </p>
+                    )}
+                  </div>
+
+                  {inspection.note ? (
+                    <p className="text-[11px] leading-relaxed text-faint">↳ {inspection.note}</p>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-line bg-mist/50 px-4 py-5 text-center">
+                  <p className="text-[13px] font-medium text-graphite">Select a name</p>
+                  <Caption1 as="p" className="mt-1 block leading-relaxed text-faint">
+                    Hover or tap a card on the board to see its genres, era and documented
+                    influence links.
+                  </Caption1>
+                </div>
+              )}
+            </Card>
+          </aside>
         </div>
 
-        <footer className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-bone/10 pt-4 font-mono text-[9px] uppercase tracking-[0.18em] text-parchment/30">
+        <footer className="mt-7 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 font-mono text-[9px] uppercase tracking-[0.16em] text-faint">
           <span>
             {setup.artistCount.toLocaleString("en-US")} artists · documented & dataset links
           </span>
           <button
             type="button"
             onClick={() => setShowHelp(true)}
-            className="transition hover:text-parchment/70 sm:hidden"
+            className="transition hover:text-graphite sm:hidden"
           >
             How to play
           </button>
@@ -720,5 +1055,3 @@ export default function Game(props: DailyProps) {
     </div>
   );
 }
-
-
