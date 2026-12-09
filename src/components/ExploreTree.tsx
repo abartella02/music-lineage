@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, PointerEvent as ReactPointerEvent } from "react";
 import { resolveArtistAction } from "@/app/actions";
 import { BUCKET_TONES } from "./bucket-tones";
 import Logo from "./Logo";
@@ -279,6 +279,19 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
   const size = useStageSize(stageRef);
   const [hovered, setHovered] = useState<string | null>(null);
   const [travelling, setTravelling] = useState<string | null>(null);
+  /** User-dragged offsets, keyed by artist id, cleared when the focus changes. */
+  const [offsets, setOffsets] = useState<Record<string, { dx: number; dy: number }>>({});
+  const dragRef = useRef<{
+    id: string;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    baseDx: number;
+    baseDy: number;
+    moved: boolean;
+  } | null>(null);
+  /** Clicks that land right after a drag must not navigate. */
+  const suppressClickUntil = useRef(0);
 
   const [trail, setTrail] = useState<{ id: string; name: string }[]>([
     { id: focus.id, name: focus.name },
@@ -289,6 +302,7 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
     if (currentId.current === focus.id) return;
     currentId.current = focus.id;
     setTravelling(null);
+    setOffsets({});
     setTrail((steps) =>
       steps[steps.length - 1]?.id === focus.id
         ? steps
@@ -347,6 +361,61 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
   );
   const shownOnRing = leftNodes.length + rightNodes.length;
   const hiddenCount = Math.max(0, view.branches.length - shownOnRing);
+
+  const placedNodes = useMemo(
+    () =>
+      [...leftNodes, ...rightNodes].map((node) => {
+        const offset = offsets[node.branch.card.id];
+        return offset
+          ? { ...node, x: node.x + offset.dx, y: node.y + offset.dy }
+          : node;
+      }),
+    [leftNodes, rightNodes, offsets],
+  );
+
+  const onPointerDown = (
+    event: ReactPointerEvent<HTMLButtonElement>,
+    id: string,
+  ) => {
+    if (event.button !== 0) return;
+    const base = offsets[id] ?? { dx: 0, dy: 0 };
+    dragRef.current = {
+      id,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      baseDx: base.dx,
+      baseDy: base.dy,
+      moved: false,
+    };
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Synthetic pointers (and some browsers) refuse capture; dragging still works.
+    }
+  };
+
+  const onPointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const dx = drag.baseDx + (event.clientX - drag.startX);
+    const dy = drag.baseDy + (event.clientY - drag.startY);
+    if (!drag.moved && Math.abs(dx - drag.baseDx) + Math.abs(dy - drag.baseDy) > 4) {
+      drag.moved = true;
+    }
+    if (!drag.moved) return;
+    event.preventDefault();
+    setOffsets((current) => ({ ...current, [drag.id]: { dx, dy } }));
+  };
+
+  const endDrag = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    if (drag.moved) suppressClickUntil.current = Date.now() + 400;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }  };
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -450,7 +519,7 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
               width={size.w}
               height={size.h}
             >
-              {[...leftNodes, ...rightNodes].map((node) => {
+              {placedNodes.map((node) => {
                 const cx = size.w / 2;
                 const cy = size.h / 2;
                 const active = hovered === node.branch.card.id || travelling === node.branch.card.id;
@@ -530,14 +599,21 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
               </article>
             </div>
 
-            {[...leftNodes, ...rightNodes].map((node) => {
+            {placedNodes.map((node) => {
               const { card, relation } = node.branch;
               const active = hovered === card.id || travelling === card.id;
               return (
                 <button
                   key={card.id}
                   type="button"
-                  onClick={() => travel(card.id)}
+                  onClick={() => {
+                    if (Date.now() < suppressClickUntil.current) return;
+                    travel(card.id);
+                  }}
+                  onPointerDown={(event) => onPointerDown(event, card.id)}
+                  onPointerMove={onPointerMove}
+                  onPointerUp={endDrag}
+                  onPointerCancel={endDrag}
                   onMouseEnter={() => setHovered(card.id)}
                   onMouseLeave={() => setHovered(null)}
                   onFocus={() => setHovered(card.id)}
@@ -545,8 +621,10 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                   disabled={pending}
                   aria-label={`Explore ${card.name}`}
                   title={`${card.name} · ${relation === "influencedBy" ? "ancestor" : "descendant"}`}
-                  className={`group absolute z-10 flex -translate-y-1/2 items-center rounded-full border bg-coal/90 pr-2.5 shadow-card transition disabled:opacity-40 ${
-                    active ? "border-ember/70" : "border-bone/20 hover:border-bone/40"
+                  className={`group absolute z-10 flex -translate-y-1/2 cursor-pointer touch-none select-none items-center rounded-full border bg-coal/90 pr-2.5 shadow-card transition-transform duration-150 disabled:opacity-40 ${
+                    active
+                      ? "scale-105 border-ember/70"
+                      : "border-bone/20 hover:border-bone/40"
                   } ${travelling === card.id ? "animate-glow" : ""}`}
                   style={
                     relation === "influencedBy"
@@ -554,11 +632,7 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                       : { left: node.x - NODE_HALF, top: node.y }
                   }
                 >
-                  <span
-                    className={`relative h-10 w-10 shrink-0 overflow-hidden rounded-full transition ${
-                      active ? "scale-105" : ""
-                    }`}
-                  >
+                  <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full">
                     <Portrait
                       card={card}
                       className="h-full w-full object-cover"
