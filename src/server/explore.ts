@@ -84,6 +84,47 @@ function toCard(artist: Artist, adjacency: Adjacency): ExploreCard {
   return card;
 }
 
+function collectBranches(
+  focusId: string,
+  index: Awaited<ReturnType<typeof loadGraphIndex>>,
+  adjacency: Adjacency,
+): ExploreBranch[] {
+  const seen = new Set<string>([focusId]);
+  const branches: ExploreBranch[] = [];
+  const collect = (ids: string[] | undefined, relation: ExploreBranch["relation"]) => {
+    for (const id of ids ?? []) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const artist = index.getArtist(id);
+      if (!artist) continue;
+      branches.push({ card: toCard(artist, adjacency), relation });
+    }
+  };
+
+  collect(adjacency.influencedBy.get(focusId), "influencedBy");
+  collect(adjacency.influenced.get(focusId), "influenced");
+
+  branches.sort(
+    (a, b) =>
+      b.card.fame - a.card.fame ||
+      b.card.degree - a.card.degree ||
+      a.card.name.localeCompare(b.card.name),
+  );
+  return branches;
+}
+
+/** Every neighbour of one artist, for the explorer's expandable list. */
+export async function getExploreBranches(artistId: string): Promise<ExploreBranch[]> {
+  const data = await loadGraph();
+  const index = await loadGraphIndex();
+  if (!cached || cached.data !== data) {
+    cached = { data, adjacency: buildAdjacency(data) };
+  }
+  const focus = index.getArtist(artistId);
+  if (!focus) return [];
+  return collectBranches(focus.id, index, cached.adjacency);
+}
+
 export async function getExploreView(artistId?: string): Promise<ExploreView> {
   const data = await loadGraph();
   const index = await loadGraphIndex();
@@ -100,27 +141,7 @@ export async function getExploreView(artistId?: string): Promise<ExploreView> {
     );
   const focus = requested ?? fallback;
 
-  const seen = new Set<string>([focus.id]);
-  const branches: ExploreBranch[] = [];
-  const collect = (ids: string[] | undefined, relation: ExploreBranch["relation"]) => {
-    for (const id of ids ?? []) {
-      if (seen.has(id)) continue;
-      seen.add(id);
-      const artist = index.getArtist(id);
-      if (!artist) continue;
-      branches.push({ card: toCard(artist, adjacency), relation });
-    }
-  };
-
-  collect(adjacency.influencedBy.get(focus.id), "influencedBy");
-  collect(adjacency.influenced.get(focus.id), "influenced");
-
-  branches.sort(
-    (a, b) =>
-      b.card.fame - a.card.fame ||
-      b.card.degree - a.card.degree ||
-      a.card.name.localeCompare(b.card.name),
-  );
+  const branches = collectBranches(focus.id, index, adjacency);
 
   const view: ExploreView = {
     focus: toCard(focus, adjacency),

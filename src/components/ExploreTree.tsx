@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { FormEvent, PointerEvent as ReactPointerEvent } from "react";
-import { resolveArtistAction } from "@/app/actions";
+import { exploreBranchesAction, resolveArtistAction } from "@/app/actions";
 import { BUCKET_TONES } from "./bucket-tones";
 import Logo from "./Logo";
 import type { ExploreBranch, ExploreCard, ExploreView } from "@/lib/engine/explore-types";
@@ -15,6 +15,8 @@ const ARC_DEGREES = 140;
 const NODE_HALF = 20;
 /** Half the capsule height: the centre of its rounded end cap. */
 const CAP_CENTER = 20.5;
+/** Rows shown in each list section before expanding to every neighbour. */
+const LIST_PREVIEW = 6;
 
 function initials(name: string): string {
   const words = name.replace(/^the\s+/i, "").trim().split(/\s+/).filter(Boolean);
@@ -285,6 +287,13 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
   const [travelling, setTravelling] = useState<string | null>(null);
   /** User-dragged offsets, keyed by artist id, cleared when the focus changes. */
   const [offsets, setOffsets] = useState<Record<string, { dx: number; dy: number }>>({});
+  /** Full neighbour set, loaded on demand when a list section expands. */
+  const [allBranches, setAllBranches] = useState<ExploreBranch[] | null>(null);
+  const [loadingAll, setLoadingAll] = useState(false);
+  const [openSections, setOpenSections] = useState<{
+    ancestors: boolean;
+    descendants: boolean;
+  }>({ ancestors: false, descendants: false });
   const dragRef = useRef<{
     id: string;
     pointerId: number;
@@ -307,6 +316,8 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
     currentId.current = focus.id;
     setTravelling(null);
     setOffsets({});
+    setAllBranches(null);
+    setOpenSections({ ancestors: false, descendants: false });
     setTrail((steps) =>
       steps[steps.length - 1]?.id === focus.id
         ? steps
@@ -346,13 +357,29 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
     go(artist.id);
   };
 
+  const loadBranches = () => {
+    if (allBranches || loadingAll) return;
+    setLoadingAll(true);
+    exploreBranchesAction(focus.id)
+      .then((branches) => setAllBranches(branches))
+      .catch(() => setAllBranches(null))
+      .finally(() => setLoadingAll(false));
+  };
+
+  const toggleSection = (key: "ancestors" | "descendants") => {
+    const next = !openSections[key];
+    setOpenSections((current) => ({ ...current, [key]: next }));
+    if (next) loadBranches();
+  };
+
+  const source = allBranches ?? view.branches;
   const parents = useMemo(
-    () => view.branches.filter((branch) => branch.relation === "influencedBy"),
-    [view.branches],
+    () => source.filter((branch) => branch.relation === "influencedBy"),
+    [source],
   );
   const children = useMemo(
-    () => view.branches.filter((branch) => branch.relation === "influenced"),
-    [view.branches],
+    () => source.filter((branch) => branch.relation === "influenced"),
+    [source],
   );
   const perSide = size.w > 0 && size.w < 820 ? 6 : NODES_PER_SIDE;
   const leftNodes = useMemo(
@@ -699,16 +726,6 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
           </div>
         </article>
 
-        <div className="mt-2 hidden flex-wrap items-center justify-between gap-2 font-mono text-[9px] uppercase tracking-[0.16em] text-parchment/35 sm:flex">
-          <span>← ancestors · descendants →</span>
-          <span>
-            {shownOnRing} on the ring
-            {view.branchTotal > view.branches.length
-              ? ` · best-known ${view.branches.length} of ${view.branchTotal} links`
-              : ` of ${view.branchTotal}`}
-          </span>
-        </div>
-
         <section
           id="all-branches"
           aria-label="All branches"
@@ -721,22 +738,24 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                 All branches
               </h2>
               <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-parchment/30">
-                {view.branches.length} shown
-                {view.branchTotal > view.branches.length ? ` · ${view.branchTotal} total` : ""}
+                {source.length} {source.length === 1 ? "branch" : "branches"}
+                {allBranches ? "" : view.branchTotal > source.length ? ` · ${view.branchTotal} total` : ""}
               </span>
             </div>
             <div className="space-y-4">
               {[
-                { label: "Ancestors", list: parents },
-                { label: "Descendants", list: children },
-              ].map(({ label, list }) =>
-                list.length ? (
-                  <div key={label}>
+                { key: "ancestors" as const, label: "Ancestors", list: parents },
+                { key: "descendants" as const, label: "Descendants", list: children },
+              ].map(({ key, label, list }) => {
+                const open = openSections[key];
+                const visible = open ? list : list.slice(0, LIST_PREVIEW);
+                return list.length ? (
+                  <div key={key}>
                     <p className="mb-1 font-mono text-[9px] uppercase tracking-[0.2em] text-parchment/30">
                       {label} · {list.length}
                     </p>
                     <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
-                      {list.map((branch) => (
+                      {visible.map((branch) => (
                         <li key={branch.card.id}>
                           <button
                             type="button"
@@ -768,9 +787,23 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                         </li>
                       ))}
                     </ul>
+                    {list.length > LIST_PREVIEW ? (
+                      <button
+                        type="button"
+                        onClick={() => toggleSection(key)}
+                        disabled={loadingAll && !allBranches}
+                        className="mt-1.5 rounded-full border border-bone/15 px-3 py-1 font-mono text-[9px] uppercase tracking-[0.14em] text-parchment/50 transition hover:border-bone/35 hover:text-bone disabled:opacity-40"
+                      >
+                        {open
+                          ? "Show less"
+                          : loadingAll
+                            ? "Loading…"
+                            : `Show all ${list.length}`}
+                      </button>
+                    ) : null}
                   </div>
-                ) : null,
-              )}
+                ) : null;
+              })}
             </div>
           </section>
       </main>

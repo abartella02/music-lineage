@@ -7,8 +7,8 @@ import {
   revealSolution,
   submitGuess,
 } from "@/server/game";
-import { resolveArtistQuery } from "@/server/explore";
-import type { ArtistLookup } from "@/lib/engine/explore-types";
+import { getExploreBranches, resolveArtistQuery } from "@/server/explore";
+import type { ArtistLookup, ExploreBranch } from "@/lib/engine/explore-types";
 import type {
   BoardRequest,
   BoardState,
@@ -48,4 +48,8 @@ export async function newPracticeBoardAction(input: PracticeRequest): Promise<Bo
 
 export async function resolveArtistAction(query: string): Promise<ArtistLookup> {
   return resolveArtistQuery(query);
+}
+
+export async function exploreBranchesAction(artistId: string): Promise<ExploreBranch[]> {
+  return getExploreBranches(artistId);
 }
