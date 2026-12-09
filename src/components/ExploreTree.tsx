@@ -3,7 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import type { FormEvent, PointerEvent as ReactPointerEvent } from "react";
+import type {
+  FormEvent,
+  PointerEvent as ReactPointerEvent,
+  ReactNode,
+} from "react";
 import { exploreBranchesAction, resolveArtistAction } from "@/app/actions";
 import { BUCKET_TONES } from "./bucket-tones";
 import Logo from "./Logo";
@@ -98,6 +102,82 @@ function Pill({ children, className = "" }: { children: string; className?: stri
     >
       {children}
     </span>
+  );
+}
+
+/**
+ * Mantine-style tilt: the card leans toward the pointer, lifts slightly, and
+ * carries a soft glare where the cursor is. Touch and reduced-motion users get
+ * the plain card.
+ */
+function TiltCard({
+  children,
+  className = "",
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [enabled, setEnabled] = useState(true);
+  const [transform, setTransform] = useState(
+    "perspective(900px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)",
+  );
+  const [glare, setGlare] = useState({ x: 50, y: 50, opacity: 0 });
+  const [hovering, setHovering] = useState(false);
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setEnabled(!media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  const handleMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!enabled || event.pointerType !== "mouse") return;
+    const element = ref.current;
+    if (!element) return;
+    const rect = element.getBoundingClientRect();
+    const px = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+    const py = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
+    const max = 12;
+    setTransform(
+      `perspective(900px) rotateX(${((0.5 - py) * max).toFixed(2)}deg) ` +
+        `rotateY(${((px - 0.5) * max).toFixed(2)}deg) scale3d(1.03, 1.03, 1.03)`,
+    );
+    setGlare({ x: px * 100, y: py * 100, opacity: 1 });
+    setHovering(true);
+  };
+
+  const reset = () => {
+    setTransform("perspective(900px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)");
+    setGlare((current) => ({ ...current, opacity: 0 }));
+    setHovering(false);
+  };
+
+  return (
+    <div
+      ref={ref}
+      onPointerMove={handleMove}
+      onPointerLeave={reset}
+      onPointerOut={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) reset();
+      }}
+      className={`relative will-change-transform ${
+        hovering ? "transition-none" : "transition-transform duration-300 ease-out"
+      } ${className}`}
+      style={{ transform }}
+    >
+      {children}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 rounded-[inherit] transition-opacity duration-200"
+        style={{
+          background: `radial-gradient(220px circle at ${glare.x}% ${glare.y}%, rgba(255,255,255,0.16), transparent 62%)`,
+          opacity: glare.opacity,
+        }}
+      />
+    </div>
   );
 }
 
@@ -598,36 +678,40 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
             ) : null}
 
             <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
-              <article
+              <div
                 key={focus.id}
-                className="animate-rise pointer-events-auto w-[280px] overflow-hidden rounded-3xl border border-bone/20 bg-ash shadow-card sm:w-[340px]"
+                className="animate-rise pointer-events-auto w-[280px] sm:w-[340px]"
               >
-                <div className="relative h-[180px] w-full overflow-hidden bg-coal sm:h-[215px]">
-                  <Portrait
-                    card={focus}
-                    className="h-full w-full object-cover object-top"
-                    monogramClassName="h-full w-full"
-                  />
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink via-ink/25 to-transparent" />
-                  <div className="absolute inset-x-0 bottom-0 p-4">
-                    <h1 className="font-display text-2xl leading-none tracking-tight text-bone sm:text-3xl">
-                      {focus.name}
-                    </h1>
+                <TiltCard className="overflow-hidden rounded-3xl border border-bone/20 bg-ash shadow-card">
+                  <div className="relative h-[180px] w-full overflow-hidden bg-coal sm:h-[215px]">
+                    <Portrait
+                      card={focus}
+                      className="h-full w-full object-cover object-top"
+                      monogramClassName="h-full w-full"
+                    />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink via-ink/25 to-transparent" />
+                    <div className="absolute inset-x-0 bottom-0 p-4">
+                      <h1 className="font-display text-2xl leading-none tracking-tight text-bone sm:text-3xl">
+                        {focus.name}
+                      </h1>
+                    </div>
                   </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-1 border-t border-bone/10 p-3">
-                  <Pill className={BUCKET_TONES[focus.bucket].active}>{focus.bucketLabel}</Pill>
-                  {focus.era ? (
-                    <Pill className="border-bone/15 text-parchment/65">{focus.era}</Pill>
-                  ) : null}
-                  {focus.genres[0] ? (
-                    <Pill className="border-bone/10 text-parchment/50">{focus.genres[0]}</Pill>
-                  ) : null}
-                  <Pill className="ml-auto border-bone/10 text-parchment/35">
-                    {`${focus.degree} ${focus.degree === 1 ? "link" : "links"}`}
-                  </Pill>
-                </div>
-              </article>
+                  <div className="flex flex-wrap items-center gap-1 border-t border-bone/10 p-3">
+                    <Pill className={BUCKET_TONES[focus.bucket].active}>
+                      {focus.bucketLabel}
+                    </Pill>
+                    {focus.era ? (
+                      <Pill className="border-bone/15 text-parchment/65">{focus.era}</Pill>
+                    ) : null}
+                    {focus.genres[0] ? (
+                      <Pill className="border-bone/10 text-parchment/50">{focus.genres[0]}</Pill>
+                    ) : null}
+                    <Pill className="ml-auto border-bone/10 text-parchment/35">
+                      {`${focus.degree} ${focus.degree === 1 ? "link" : "links"}`}
+                    </Pill>
+                  </div>
+                </TiltCard>
+              </div>
             </div>
 
             {placedNodes.map((node) => {
