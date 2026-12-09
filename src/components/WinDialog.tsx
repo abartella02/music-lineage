@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Button, Chip } from "@heroui/react";
 import Dialog from "./Dialog";
 import type { PathStep } from "@/lib/engine/types";
 import type { Stats } from "@/lib/storage";
@@ -92,41 +93,72 @@ export default function WinDialog({
       title={title}
     >
       <div className="space-y-5">
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <p className="font-mono text-xs uppercase tracking-[0.18em] text-parchment/60">
+        <div className="flex flex-wrap items-center gap-2">
+          <Chip
+            size="sm"
+            variant="bordered"
+            classNames={{
+              base: "h-7 border-magenta/35 bg-magenta/10",
+              content: "neon-label text-magenta",
+            }}
+          >
             {solved
               ? `${moves} ${moves === 1 ? "move" : "moves"}`
               : `${moves} ${moves === 1 ? "move" : "moves"} made`}
-            <span className="mx-2 text-bone/25">/</span>
-            par {par}
-          </p>
+          </Chip>
+          <Chip
+            size="sm"
+            variant="bordered"
+            classNames={{
+              base: "h-7 border-cyan/30 bg-cyan/10",
+              content: "neon-label text-cyan",
+            }}
+          >
+            Par {par}
+          </Chip>
           {hints > 0 ? (
-            <p className="font-mono text-xs uppercase tracking-[0.18em] text-ember/80">
+            <Chip
+              size="sm"
+              variant="bordered"
+              classNames={{
+                base: "h-7 border-lime/30 bg-lime/10",
+                content: "neon-label text-lime",
+              }}
+            >
               {hints} {hints === 1 ? "hint" : "hints"}
-            </p>
+            </Chip>
           ) : null}
         </div>
 
         <div>
-          <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.28em] text-parchment/45">
+          <p className="neon-label mb-2 text-fog/40">
             {solved ? "Your chain" : "Shortest route"}
           </p>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
             {path.map((step, position) => (
               <span key={`${step.id}-${position}`} className="flex items-center gap-2">
-                {position > 0 ? <span className="font-mono text-ember/80">→</span> : null}
-                <span className="rounded-full border border-bone/15 bg-ash px-3 py-1 text-sm text-bone">
+                {position > 0 ? (
+                  <span className="font-mono text-sm text-magenta/80">→</span>
+                ) : null}
+                <Chip
+                  size="sm"
+                  variant="bordered"
+                  classNames={{
+                    base: "h-8 border-white/12 bg-[#0a0718]/70 px-1",
+                    content: "text-[13px] font-semibold text-fog/90",
+                  }}
+                >
                   {step.name}
-                </span>
+                </Chip>
               </span>
             ))}
           </div>
         </div>
 
         {stats && !practice ? (
-          <div className="flex items-center gap-4 border-y border-bone/10 py-3 font-mono text-[11px] uppercase tracking-[0.18em] text-parchment/60">
+          <div className="hud-panel flex flex-wrap items-center gap-4 rounded-xl border border-white/[0.08] px-4 py-3 font-mono text-[11px] uppercase tracking-[0.18em] text-fog/55">
             <span>
-              <span className="text-ember">🔥</span> {stats.streak} streak
+              <span className="text-magenta">◆</span> {stats.streak} streak
             </span>
             <span>{stats.solved} solved</span>
             <span>best {stats.maxStreak}</span>
@@ -134,34 +166,36 @@ export default function WinDialog({
         ) : null}
 
         {!practice ? (
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-parchment/45">
-            Next puzzle in <span className="text-bone/80">{countdown}</span> UTC
+          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-fog/40">
+            Next puzzle in <span className="text-cyan">{countdown}</span> UTC
           </p>
         ) : null}
 
         <div className="flex flex-col gap-2">
-          <button
-            type="button"
-            onClick={copy}
-            className="w-full rounded-xl bg-bone px-5 py-3 text-sm font-semibold text-ink transition hover:bg-parchment"
+          <Button
+            onPress={() => void copy()}
+            radius="lg"
+            className="h-12 w-full bg-gradient-to-r from-magenta via-hot to-violet font-mono text-[12px] font-black uppercase tracking-[0.2em] text-ink shadow-[0_0_28px_rgba(255,47,168,0.3)] hover:brightness-110"
           >
             {copied ? "Copied to clipboard ✓" : "Copy result"}
-          </button>
+          </Button>
           <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={onPractice}
-              className="rounded-xl border border-bone/15 px-4 py-2.5 text-sm text-bone transition hover:border-bone/35 hover:bg-ash"
+            <Button
+              onPress={onPractice}
+              radius="lg"
+              variant="bordered"
+              className="h-11 border-white/15 font-mono text-[10px] uppercase tracking-[0.14em] text-fog/80 hover:border-cyan/45 hover:text-cyan"
             >
               Practice pair
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-xl border border-bone/15 px-4 py-2.5 text-sm text-parchment/75 transition hover:border-bone/35 hover:text-bone"
+            </Button>
+            <Button
+              onPress={onClose}
+              radius="lg"
+              variant="light"
+              className="h-11 font-mono text-[10px] uppercase tracking-[0.14em] text-fog/50 hover:text-fog"
             >
               Back to board
-            </button>
+            </Button>
           </div>
         </div>
       </div>

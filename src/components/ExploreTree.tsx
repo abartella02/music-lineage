@@ -8,6 +8,7 @@ import type {
   PointerEvent as ReactPointerEvent,
   ReactNode,
 } from "react";
+import { Button, Card, CardBody, Chip, Input } from "@heroui/react";
 import { exploreBranchesAction, resolveArtistAction } from "@/app/actions";
 import { BUCKET_TONES } from "./bucket-tones";
 import Logo from "./Logo";
@@ -72,11 +73,11 @@ function Portrait({
       <span
         className={`flex items-center justify-center ${monogramClassName}`}
         style={{
-          background: `linear-gradient(140deg, hsl(${base} 32% 24%), hsl(${(base + 46) % 360} 30% 11%))`,
+          background: `linear-gradient(140deg, hsl(${base} 70% 32%), hsl(${(base + 54) % 360} 55% 14%))`,
         }}
         aria-hidden="true"
       >
-        <span className="font-display text-xl text-bone/70">{initials(card.name)}</span>
+        <span className="display-pop text-xl uppercase text-fog/75">{initials(card.name)}</span>
       </span>
     );
   }
@@ -97,18 +98,23 @@ function Portrait({
 
 function Pill({ children, className = "" }: { children: string; className?: string }) {
   return (
-    <span
-      className={`rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.14em] ${className}`}
+    <Chip
+      size="sm"
+      variant="bordered"
+      classNames={{
+        base: `h-6 border px-2 ${className}`,
+        content: "font-mono text-[9px] uppercase tracking-[0.14em]",
+      }}
     >
       {children}
-    </span>
+    </Chip>
   );
 }
 
 /**
- * Mantine-style tilt: the card leans toward the pointer, lifts slightly, and
- * carries a soft glare where the cursor is. Touch and reduced-motion users get
- * the plain card.
+ * Arcade tilt: the card leans toward the pointer, lifts slightly, and carries
+ * a soft glare where the cursor is. Touch and reduced-motion users get the
+ * plain card.
  */
 function TiltCard({
   children,
@@ -184,15 +190,15 @@ function TiltCard({
 function bucketDot(bucket: ExploreCard["bucket"]): string {
   switch (bucket) {
     case "household":
-      return "bg-emerald-400";
+      return "bg-cyan shadow-[0_0_8px_rgba(36,229,255,0.8)]";
     case "niche":
-      return "bg-lime-400";
+      return "bg-lime shadow-[0_0_8px_rgba(198,255,74,0.8)]";
     case "deepcut":
-      return "bg-yellow-400";
+      return "bg-yellow-300 shadow-[0_0_8px_rgba(253,224,71,0.7)]";
     case "underground":
-      return "bg-orange-400";
+      return "bg-orange-400 shadow-[0_0_8px_rgba(251,146,60,0.7)]";
     default:
-      return "bg-red-400";
+      return "bg-rust shadow-[0_0_8px_rgba(255,84,112,0.8)]";
   }
 }
 
@@ -297,21 +303,33 @@ function ExploreSearch({
       className="flex w-full flex-col items-stretch gap-1.5 sm:w-auto sm:items-end"
     >
       <div className="flex w-full items-center gap-1.5">
-        <input
+        <Input
           ref={inputRef}
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onValueChange={setQuery}
           placeholder="The Beatles"
           aria-label="Start from an artist"
           autoComplete="off"
-          spellCheck={false}
-          className="w-full rounded-full border border-bone/15 bg-coal/70 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-bone placeholder:text-parchment/30 focus:border-bone/40 focus:outline-none sm:w-44"
+          spellCheck="false"
+          size="sm"
+          radius="full"
+          variant="bordered"
+          classNames={{
+            base: "w-full sm:w-48",
+            inputWrapper:
+              "h-9 border-white/12 bg-[#0a0718]/80 data-[hover=true]:border-white/25 group-data-[focus=true]:border-cyan/55 group-data-[focus=true]:bg-[#0b0818]",
+            input:
+              "font-mono text-[10px] uppercase tracking-[0.12em] text-fog placeholder:text-fog/30",
+          }}
         />
-        <button
+        <Button
           type="submit"
-          disabled={busy || disabled}
+          isDisabled={busy || disabled}
+          isIconOnly
+          radius="full"
+          variant="bordered"
           aria-label="Start from this artist"
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-bone/15 text-parchment/60 transition hover:border-bone/35 hover:text-bone disabled:opacity-30"
+          className="h-9 w-9 shrink-0 border-white/12 text-fog/55 hover:border-cyan/50 hover:text-cyan"
         >
           <svg
             viewBox="0 0 16 16"
@@ -326,29 +344,31 @@ function ExploreSearch({
             <path d="M2.5 8h10" />
             <path d="M8.5 4 12.5 8l-4 4" />
           </svg>
-        </button>
+        </Button>
       </div>
       {message ? (
-        <p className="max-w-[220px] text-right font-mono text-[9px] uppercase tracking-[0.12em] text-parchment/40">
+        <p className="max-w-[240px] text-right font-mono text-[9px] uppercase tracking-[0.12em] text-fog/40">
           {message}
         </p>
       ) : null}
       {suggestions?.length ? (
-        <div className="flex max-w-[240px] flex-wrap justify-end gap-1">
+        <div className="flex max-w-[260px] flex-wrap justify-end gap-1">
           {suggestions.map((suggestion) => (
-            <button
+            <Button
               key={suggestion.id}
-              type="button"
-              onClick={() => {
+              size="sm"
+              radius="full"
+              variant="bordered"
+              onPress={() => {
                 setSuggestions(null);
                 setMessage(null);
                 setQuery("");
                 onStart(suggestion);
               }}
-              className="rounded-full border border-bone/15 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-parchment/60 transition hover:border-ember/50 hover:text-bone"
+              className="h-6 min-w-0 border-white/15 px-2 font-mono text-[9px] uppercase tracking-[0.12em] text-fog/60 hover:border-magenta/50 hover:text-fog"
             >
               {suggestion.name}
-            </button>
+            </Button>
           ))}
         </div>
       ) : null}
@@ -529,90 +549,106 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
     }  };
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="border-b border-bone/10">
-        <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-3">
+    <div className="arcade-shell flex min-h-screen flex-col">
+      <header className="relative z-20 border-b border-white/[0.07] bg-[#080711]/55 backdrop-blur-xl">
+        <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+          <Link href="/" className="group flex items-center gap-3">
             <Logo />
             <span>
-              <span className="block font-display text-2xl leading-none tracking-tight text-bone">
+              <span className="neon-label block text-cyan">Influence tree</span>
+              <span className="display-pop mt-1 block text-[1.7rem] uppercase text-fog sm:text-3xl">
                 Lineage
-              </span>
-              <span className="mt-1 block font-mono text-[9px] uppercase tracking-[0.32em] text-parchment/45">
-                Influence tree
               </span>
             </span>
           </Link>
           <div className="flex items-center gap-2">
-            <Link
-              href="/"
-              className="rounded-full border border-bone/15 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/70 transition hover:border-bone/35 hover:text-bone"
+            <Button
+              size="sm"
+              radius="full"
+              variant="bordered"
+              onPress={() => router.push("/")}
+              className="h-8 min-w-0 border-white/12 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-fog/65 hover:border-cyan/50 hover:text-cyan"
             >
               Play
-            </Link>
-            <span className="rounded-full bg-bone px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-ink">
+            </Button>
+            <Chip
+              size="sm"
+              variant="bordered"
+              classNames={{
+                base: "h-8 border-magenta/40 bg-magenta/10 px-3 shadow-[0_0_22px_rgba(255,47,168,0.15)]",
+                content: "neon-label text-magenta",
+              }}
+            >
               Explore
-            </span>
+            </Chip>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-20 pt-5 sm:px-6">
-        <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+      <main className="relative z-10 mx-auto w-full max-w-7xl flex-1 px-4 pb-20 pt-6 sm:px-6">
+        <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-ember">
-              Traverse the graph
-            </p>
-            <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.18em] text-parchment/40">
+            <p className="neon-label text-magenta">Traverse the graph</p>
+            <h1 className="display-pop mt-2 text-3xl uppercase text-fog sm:text-5xl">
+              Explore the <span className="text-cyan text-glow-cyan">lineage</span>
+            </h1>
+            <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.18em] text-fog/35">
               Pick an artist to move the node into focus
             </p>
           </div>
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={back}
-                disabled={trail.length < 2 || pending}
-                className="rounded-full border border-bone/15 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/60 transition hover:border-bone/35 hover:text-bone disabled:opacity-30"
+            <div className="flex items-center justify-end gap-1.5">
+              <Button
+                size="sm"
+                radius="full"
+                variant="bordered"
+                isDisabled={trail.length < 2 || pending}
+                onPress={back}
+                className="h-8 min-w-0 border-white/12 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-fog/55 hover:border-cyan/45 hover:text-cyan"
               >
                 Back
-              </button>
-              <button
-                type="button"
-                onClick={() => {
+              </Button>
+              <Button
+                size="sm"
+                radius="full"
+                variant="bordered"
+                isDisabled={pending}
+                onPress={() => {
                   setTrail(trail.slice(0, 1));
                   go(trail[0]?.id ?? focus.id);
                 }}
-                disabled={pending}
-                className="rounded-full border border-bone/15 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/60 transition hover:border-bone/35 hover:text-bone disabled:opacity-30"
+                className="h-8 min-w-0 border-white/12 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-fog/55 hover:border-magenta/45 hover:text-magenta"
               >
                 Restart
-              </button>
+              </Button>
             </div>
             <ExploreSearch onStart={startFrom} disabled={pending} />
           </div>
         </div>
 
         {trail.length > 1 ? (
-          <nav aria-label="Trail" className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <nav
+            aria-label="Trail"
+            className="mb-4 flex flex-wrap items-center gap-x-1.5 gap-y-1"
+          >
             {trail.slice(0, -1).map((step, index) => (
-              <span key={`${step.id}-${index}`} className="flex items-center gap-2">
+              <span key={`${step.id}-${index}`} className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => visit(index)}
                   disabled={pending}
-                  className="font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/40 transition hover:text-parchment/80"
+                  className="rounded-full border border-transparent px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.16em] text-fog/35 transition hover:border-white/10 hover:text-fog/80"
                 >
                   {step.name}
                 </button>
-                <span className="text-parchment/25">›</span>
+                <span className="text-magenta/35">›</span>
               </span>
             ))}
           </nav>
         ) : null}
 
         {view.missingArtistId ? (
-          <p className="mb-3 rounded-xl border border-ember/25 bg-ember/5 px-3 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-ember/80">
+          <p className="mb-3 rounded-xl border border-magenta/30 bg-magenta/[0.07] px-3 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-magenta/85">
             No published artist matches “{view.missingArtistId}” — showing {focus.name}.
           </p>
         ) : null}
@@ -620,7 +656,7 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
         <div className="hidden overflow-x-auto pb-2 scrollbar-thin sm:block">
           <div
             ref={stageRef}
-            className={`relative mx-auto h-[720px] w-full max-w-7xl sm:h-[840px] ${
+            className={`arcade-grid relative mx-auto h-[720px] w-full max-w-7xl rounded-[32px] border border-white/[0.07] bg-[#080612]/55 shadow-[0_0_50px_rgba(36,229,255,0.05)_inset] sm:h-[840px] ${
               pending ? "opacity-80" : ""
             }`}
           >
@@ -648,14 +684,30 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                       y1={cy}
                       x2={node.x}
                       y2={node.y}
-                      stroke={active ? "#e8a33d" : "rgba(242,234,216,0.16)"}
-                      strokeWidth={active ? 1.6 : 1}
+                      stroke={
+                        active
+                          ? ancestor
+                            ? "#ff2fa8"
+                            : "#24e5ff"
+                          : ancestor
+                            ? "rgba(255,47,168,0.15)"
+                            : "rgba(36,229,255,0.13)"
+                      }
+                      strokeWidth={active ? 1.8 : 1}
                       strokeDasharray={ancestor ? "5 5" : undefined}
                     />
                     <polygon
                       points="-5,-3.5 5,0 -5,3.5"
                       transform={`translate(${markerX} ${markerY}) rotate(${markerAngle})`}
-                      fill={active ? "#e8a33d" : "rgba(242,234,216,0.3)"}
+                      fill={
+                        active
+                          ? ancestor
+                            ? "#ff2fa8"
+                            : "#24e5ff"
+                          : ancestor
+                            ? "rgba(255,47,168,0.32)"
+                            : "rgba(36,229,255,0.3)"
+                      }
                     />
                   </g>
                 );
@@ -663,18 +715,20 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
             </svg>
 
             {hiddenCount > 0 ? (
-              <button
-                type="button"
-                onClick={() =>
+              <Button
+                size="sm"
+                radius="full"
+                variant="bordered"
+                onPress={() =>
                   document
                     .getElementById("all-branches")
                     ?.scrollIntoView({ behavior: "smooth", block: "start" })
                 }
                 aria-label={`Show ${hiddenCount} more branches in the list`}
-                className="absolute left-1/2 top-2 z-30 -translate-x-1/2 rounded-full border border-dashed border-bone/30 bg-coal/90 px-3.5 py-2 font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/60 transition hover:border-ember/60 hover:text-bone"
+                className="absolute left-1/2 top-3 z-30 h-8 -translate-x-1/2 border-dashed border-white/25 bg-[#0b0818]/90 px-3.5 font-mono text-[10px] uppercase tracking-[0.16em] text-fog/55 hover:border-magenta/60 hover:text-fog"
               >
                 +{hiddenCount} more ↓
-              </button>
+              </Button>
             ) : null}
 
             <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
@@ -682,37 +736,48 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                 key={focus.id}
                 className="animate-rise pointer-events-auto w-[280px] sm:w-[340px]"
               >
-                <TiltCard className="overflow-hidden rounded-3xl border border-bone/20 bg-ash shadow-card">
-                  <div className="relative h-[180px] w-full overflow-hidden bg-coal sm:h-[215px]">
-                    <Portrait
-                      card={focus}
-                      className="h-full w-full object-cover object-top"
-                      monogramClassName="h-full w-full"
-                    />
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink via-ink/25 to-transparent" />
-                    <div className="absolute inset-x-0 bottom-0 p-4">
-                      <h1 className="font-display text-2xl leading-none tracking-tight text-bone sm:text-3xl">
-                        {focus.name}
-                      </h1>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1 border-t border-bone/10 p-3">
-                    <Pill className={BUCKET_TONES[focus.bucket].active}>
-                      {focus.bucketLabel}
-                    </Pill>
-                    {focus.era ? (
-                      <Pill className="border-bone/15 text-parchment/65">{focus.era}</Pill>
-                    ) : null}
-                    {focus.origin ? (
-                      <Pill className="border-bone/15 text-parchment/60">{focus.origin}</Pill>
-                    ) : null}
-                    {focus.genres[0] ? (
-                      <Pill className="border-bone/10 text-parchment/50">{focus.genres[0]}</Pill>
-                    ) : null}
-                    <Pill className="ml-auto border-bone/10 text-parchment/35">
-                      {`${focus.degree} ${focus.degree === 1 ? "link" : "links"}`}
-                    </Pill>
-                  </div>
+                <TiltCard className="overflow-hidden rounded-3xl">
+                  <Card
+                    shadow="none"
+                    classNames={{
+                      base: "overflow-hidden rounded-3xl border border-white/15 bg-panel/95",
+                    }}
+                  >
+                    <CardBody className="p-0">
+                      <div className="relative h-[180px] w-full overflow-hidden bg-[#0a0718] sm:h-[215px]">
+                        <Portrait
+                          card={focus}
+                          className="h-full w-full object-cover object-top"
+                          monogramClassName="h-full w-full"
+                        />
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080711] via-[#080711]/25 to-transparent" />
+                        <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-magenta/70 to-transparent" />
+                        <div className="absolute inset-x-0 bottom-0 p-4">
+                          <p className="neon-label mb-1.5 text-cyan/70">In focus</p>
+                          <h1 className="display-pop text-2xl uppercase tracking-tight text-fog sm:text-3xl">
+                            {focus.name}
+                          </h1>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1 border-t border-white/10 p-3">
+                        <Pill className={BUCKET_TONES[focus.bucket].active}>
+                          {focus.bucketLabel}
+                        </Pill>
+                        {focus.era ? (
+                          <Pill className="border-white/12 text-fog/55">{focus.era}</Pill>
+                        ) : null}
+                        {focus.origin ? (
+                          <Pill className="border-white/12 text-fog/50">{focus.origin}</Pill>
+                        ) : null}
+                        {focus.genres[0] ? (
+                          <Pill className="border-white/10 text-fog/45">{focus.genres[0]}</Pill>
+                        ) : null}
+                        <Pill className="ml-auto border-cyan/20 text-cyan/60">
+                          {`${focus.degree} ${focus.degree === 1 ? "link" : "links"}`}
+                        </Pill>
+                      </div>
+                    </CardBody>
+                  </Card>
                 </TiltCard>
               </div>
             </div>
@@ -740,10 +805,12 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                   disabled={pending}
                   aria-label={`Explore ${card.name}`}
                   title={`${card.name} · ${relation === "influencedBy" ? "ancestor" : "descendant"}`}
-                  className={`group absolute z-10 flex -translate-y-1/2 cursor-pointer touch-none select-none items-center rounded-full border bg-coal/90 pr-2.5 shadow-card transition-transform duration-150 disabled:opacity-40 ${
+                  className={`group absolute z-10 flex -translate-y-1/2 cursor-pointer touch-none select-none items-center rounded-full border bg-[#100d24]/95 pr-2.5 shadow-card transition-transform duration-150 disabled:opacity-40 ${
                     active
-                      ? "scale-110 border-ember/70 shadow-[0_14px_40px_rgba(0,0,0,0.5)]"
-                      : "border-bone/20 hover:border-bone/40"
+                      ? "scale-110 border-cyan/70 shadow-[0_0_30px_rgba(36,229,255,0.22),0_14px_40px_rgba(0,0,0,0.5)]"
+                      : relation === "influencedBy"
+                        ? "border-magenta/20 hover:border-magenta/55"
+                        : "border-cyan/20 hover:border-cyan/55"
                   } ${travelling === card.id ? "animate-glow" : ""}`}
                   style={
                     relation === "influencedBy"
@@ -759,8 +826,8 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                     />
                   </span>
                   <span
-                    className={`max-w-[104px] px-2 text-left font-display text-[12px] leading-[1.15] transition ${
-                      active ? "text-bone" : "text-parchment/80"
+                    className={`max-w-[104px] px-2 text-left font-display text-[12px] font-black uppercase leading-[1.15] tracking-tight transition ${
+                      active ? "text-fog" : "text-fog/70"
                     }`}
                   >
                     {splitName(card.name).map((line) => (
@@ -775,59 +842,70 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
           </div>
         </div>
 
-        <article className="mb-4 overflow-hidden rounded-3xl border border-bone/15 bg-ash shadow-card sm:hidden">
-          <div className="relative h-[210px] w-full overflow-hidden bg-coal">
-            <Portrait
-              card={focus}
-              className="h-full w-full object-cover object-top"
-              monogramClassName="h-full w-full"
-            />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink via-ink/25 to-transparent" />
-            <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4">
-              <h1 className="font-display text-2xl leading-none tracking-tight text-bone">
-                {focus.name}
-              </h1>
-              {focus.imagePage ? (
-                <a
-                  href={focus.imagePage}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-mono text-[8px] uppercase tracking-[0.14em] text-parchment/40 underline-offset-4"
-                >
-                  Photo · Wikimedia
-                </a>
-              ) : null}
+        <Card
+          shadow="none"
+          classNames={{
+            base: "mb-4 overflow-hidden rounded-3xl border border-white/15 bg-panel/95 sm:hidden",
+          }}
+        >
+          <CardBody className="p-0">
+            <div className="relative h-[210px] w-full overflow-hidden bg-[#0a0718]">
+              <Portrait
+                card={focus}
+                className="h-full w-full object-cover object-top"
+                monogramClassName="h-full w-full"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080711] via-[#080711]/25 to-transparent" />
+              <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-cyan/70 to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4">
+                <div>
+                  <p className="neon-label mb-1.5 text-cyan/70">In focus</p>
+                  <h1 className="display-pop text-2xl uppercase tracking-tight text-fog">
+                    {focus.name}
+                  </h1>
+                </div>
+                {focus.imagePage ? (
+                  <a
+                    href={focus.imagePage}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-mono text-[8px] uppercase tracking-[0.14em] text-fog/35 underline-offset-4"
+                  >
+                    Photo · Wikimedia
+                  </a>
+                ) : null}
+              </div>
             </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-1 border-t border-bone/10 p-3">
-            <Pill className={BUCKET_TONES[focus.bucket].active}>{focus.bucketLabel}</Pill>
-            {focus.era ? (
-              <Pill className="border-bone/15 text-parchment/65">{focus.era}</Pill>
-            ) : null}
-            {focus.origin ? (
-              <Pill className="border-bone/15 text-parchment/60">{focus.origin}</Pill>
-            ) : null}
-            {focus.genres[0] ? (
-              <Pill className="border-bone/10 text-parchment/50">{focus.genres[0]}</Pill>
-            ) : null}
-            <Pill className="ml-auto border-bone/10 text-parchment/35">
-              {`${focus.degree} ${focus.degree === 1 ? "link" : "links"}`}
-            </Pill>
-          </div>
-        </article>
+            <div className="flex flex-wrap items-center gap-1 border-t border-white/10 p-3">
+              <Pill className={BUCKET_TONES[focus.bucket].active}>{focus.bucketLabel}</Pill>
+              {focus.era ? (
+                <Pill className="border-white/12 text-fog/55">{focus.era}</Pill>
+              ) : null}
+              {focus.origin ? (
+                <Pill className="border-white/12 text-fog/50">{focus.origin}</Pill>
+              ) : null}
+              {focus.genres[0] ? (
+                <Pill className="border-white/10 text-fog/45">{focus.genres[0]}</Pill>
+              ) : null}
+              <Pill className="ml-auto border-cyan/20 text-cyan/60">
+                {`${focus.degree} ${focus.degree === 1 ? "link" : "links"}`}
+              </Pill>
+            </div>
+          </CardBody>
+        </Card>
 
         <section
           id="all-branches"
           aria-label="All branches"
-          className={`mt-5 scroll-mt-4 border-t border-bone/10 pt-4 ${
+          className={`mt-5 scroll-mt-4 border-t border-white/[0.07] pt-4 ${
             hiddenCount > 0 ? "" : "sm:hidden"
           }`}
         >
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="font-mono text-[10px] uppercase tracking-[0.28em] text-parchment/45">
+              <h2 className="neon-label text-fog/40">
                 All branches
               </h2>
-              <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-parchment/30">
+              <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-fog/25">
                 {source.length} {source.length === 1 ? "branch" : "branches"}
                 {allBranches ? "" : view.branchTotal > source.length ? ` · ${view.branchTotal} total` : ""}
               </span>
@@ -841,19 +919,21 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                 const visible = open ? list : list.slice(0, LIST_PREVIEW);
                 return list.length ? (
                   <div key={key}>
-                    <p className="mb-1 font-mono text-[9px] uppercase tracking-[0.2em] text-parchment/30">
+                    <p className="neon-label mb-1.5 text-fog/30">
                       {label} · {list.length}
                     </p>
                     <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
                       {visible.map((branch) => (
                         <li key={branch.card.id}>
-                          <button
-                            type="button"
-                            onClick={() => travel(branch.card.id)}
-                            disabled={pending}
-                            className="flex w-full items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-left transition hover:bg-ash/80 disabled:opacity-50"
+                          <Button
+                            variant="light"
+                            disableRipple
+                            fullWidth
+                            isDisabled={pending}
+                            onPress={() => travel(branch.card.id)}
+                            className="h-auto justify-start gap-2.5 rounded-xl px-2 py-2 text-left data-[hover=true]:bg-white/[0.04] disabled:opacity-50"
                           >
-                            <span className="h-8 w-8 shrink-0 overflow-hidden rounded-md border border-bone/10">
+                            <span className="h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-white/10">
                               <Portrait
                                 card={branch.card}
                                 className="h-full w-full object-cover"
@@ -861,10 +941,10 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                               />
                             </span>
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate font-display text-[15px] leading-tight text-bone/90">
+                              <span className="block truncate font-display text-[14px] font-black uppercase leading-tight tracking-tight text-fog/85">
                                 {branch.card.name}
                               </span>
-                              <span className="block truncate font-mono text-[9px] uppercase tracking-[0.1em] text-parchment/35">
+                              <span className="block truncate font-mono text-[9px] uppercase tracking-[0.1em] text-fog/30">
                                 {[branch.card.era, branch.card.genres[0]]
                                   .filter(Boolean)
                                   .join(" · ") || branch.card.bucketLabel}
@@ -873,23 +953,25 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                             <span
                               className={`h-1.5 w-1.5 shrink-0 rounded-full ${bucketDot(branch.card.bucket)}`}
                             />
-                          </button>
+                          </Button>
                         </li>
                       ))}
                     </ul>
                     {list.length > LIST_PREVIEW ? (
-                      <button
-                        type="button"
-                        onClick={() => toggleSection(key)}
-                        disabled={loadingAll && !allBranches}
-                        className="mt-1.5 rounded-full border border-bone/15 px-3 py-1 font-mono text-[9px] uppercase tracking-[0.14em] text-parchment/50 transition hover:border-bone/35 hover:text-bone disabled:opacity-40"
+                      <Button
+                        size="sm"
+                        radius="full"
+                        variant="bordered"
+                        isDisabled={loadingAll && !allBranches}
+                        onPress={() => toggleSection(key)}
+                        className="mt-2 h-7 min-w-0 border-white/12 px-3 font-mono text-[9px] uppercase tracking-[0.14em] text-fog/45 hover:border-cyan/40 hover:text-cyan"
                       >
                         {open
                           ? "Show less"
                           : loadingAll
                             ? "Loading…"
                             : `Show all ${list.length}`}
-                      </button>
+                      </Button>
                     ) : null}
                   </div>
                 ) : null;
