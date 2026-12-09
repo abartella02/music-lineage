@@ -24,7 +24,8 @@
     "graph:members": "tsx scripts/fetch-members.ts",
     "graph:inherit": "tsx scripts/inherit-influences.ts",
     "graph:discover": "tsx scripts/discover-edges.ts",
-    "graph:verify": "tsx scripts/verify-edges.ts"
+    "graph:verify": "tsx scripts/verify-edges.ts",
+    "stats:players": "tsx scripts/player-stats.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",

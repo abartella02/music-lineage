@@ -50,7 +50,7 @@ npm run check:db     # validate the live graph, identities and puzzles
 - `par` is the number of intermediate artists on the shortest known path.
 - Three hints per puzzle. A hint always names an artist on a real path toward the target.
 - Guess resolution, hints, practice pairs and the give-up route all run as **server actions**. The browser never receives the full graph — only the artists it has placed, the edges between them, and (after a give-up) the shortest route.
-- Daily progress, streaks, and results are stored in `localStorage`.
+- Daily board progress is stored in `localStorage`; **solves and streaks are recorded server-side** against an anonymous player id in an HttpOnly cookie, so clearing the browser does not reset a streak.
 - Practice mode generates random pairs with at least three links between them.
 - **Explore** (`/explore`) turns the graph into a traversable constellation: the focused artist sits in the centre, ancestors arc to the left on dashed edges, descendants to the right on solid edges, and clicking any node moves it into focus. A trail lets you rewind. Each card shows a portrait (Wikidata P18, cached as a Commons thumbnail URL), era, origin, genres and an obscurity pill. Like the game, the page only receives the focused card and its neighbours.
 
@@ -85,6 +85,9 @@ influence_sources     evidence attached to an edge
 wikipedia_checks      cached article scans, one row per artist
 wikipedia_section_scans  cached wikitext section scans, one row per artist
 band_members          band + member pairs from Wikidata P463/P527
+players               anonymous player id, created/last seen
+player_days           one row per player per UTC day, for active counts
+daily_solves          first solve of each daily puzzle per player (streaks)
 puzzles               cycle index, endpoints, frozen par + solution path
 ```
 
@@ -121,6 +124,16 @@ The rule is deliberately one-directional and narrow:
 - At most 30 inherited edges per band, ordered by the influencer's fame, to keep prolific line-ups from flooding the graph.
 
 Every inherited edge copies the evidence rows of the member edge and adds a Wikidata membership citation, so it is never uncited. Current build: 546 memberships across 377 bands produced 3,626 inferred edges.
+
+### Players and privacy
+
+There are no accounts. `src/proxy.ts` issues an opaque UUID in an HttpOnly, SameSite=Lax cookie (`lineage_player`) on the first visit.
+
+- `players` and `player_days` record activity so `stats:players` can report total players and daily active counts.
+- `daily_solves` stores the **first solve of each puzzle per player** — that is where streaks come from. The server records it when a daily board is completed and `getDailySetup` returns the player's stats, so the client never computes them.
+- No email, account or IP address is stored. The id is random and only links a browser to its own results.
+
+`npm run stats:players` prints totals, the last seven days of activity and today's solve distribution.
 
 ### Wikipedia section discovery
 
@@ -171,6 +184,7 @@ npm run graph:enrich                      # fill missing era, genres and origin 
 npm run graph:verify -- --limit=200       # optional: add Wikipedia citations
 npm run graph:discover -- --limit=200     # optional: mine influence/legacy sections
 npm run check:db
+npm run stats:players                     # player totals, daily actives and solves
 ```
 
 - `graph:import` matches curated artists by normalized name (using the active year to break ties), keeps an AllMusic id for every imported artist, and inserts edges as drafts.
@@ -233,7 +247,8 @@ Change the epoch to set launch day. Puzzles cycle through the list in order. `gr
 ```
 src/app/page.tsx              server component: picks today's puzzle, sends a minimal board
 src/app/explore/page.tsx      server component: one focused artist plus its branches
-src/app/actions.ts            server actions: guess, hint, restore, route, practice
+src/app/actions.ts            server actions: guess, hint, restore, route, practice, stats
+src/proxy.ts                  issues the anonymous player cookie
 src/app/layout.tsx            metadata and global shell
 src/components/Game.tsx       game state, input, persistence
 src/components/ExploreTree.tsx graph explorer: radial layout, focus card, trail
@@ -247,6 +262,7 @@ src/lib/engine/explore-types.ts  client-safe explorer shapes
 src/lib/storage.ts            localStorage and stats
 src/server/graph.ts           server-only cached graph snapshot + index
 src/server/game.ts            server-side rules: boards, guesses, hints, practice
+src/server/players.ts         anonymous player id, activity and authoritative stats
 src/server/explore.ts         focused artist + neighbours for the explorer page
 src/db/schema.ts              Drizzle schema
 src/db/queries.ts             graph projection queries
@@ -263,6 +279,7 @@ scripts/publish-graph.ts      select and publish the playable core
 scripts/verify-edges.ts       Wikipedia evidence -> verified edges
 scripts/check-data.mjs        curated snapshot validator
 scripts/check-db.ts           live database integrity report
+scripts/player-stats.ts       anonymous player totals, daily actives and solves
 scripts/lib/                  CSV parsing, text repair, batching helpers
 drizzle/                      generated SQL migrations
 ```
@@ -272,7 +289,7 @@ drizzle/                      generated SQL migrations
 ## Known limits / next steps
 
 - **The imported edges are dataset-confidence, not individually verified.** The publish gate keeps the graph connected and deduplicated, and `graph:verify` upgrades edges that Wikipedia supports. Run it broadly before treating the expanded graph as fully sourced.
-- **Progress is client-owned.** Boards and streaks live in `localStorage`; server actions rebuild every submitted board from ids, but there are no accounts yet, so a player can always start over.
+- **The board is client-owned, the record is not.** A saved board lives in `localStorage`, but solves and streaks are stored server-side against an anonymous cookie. Clearing the browser resets the board, not the streak; there are no accounts yet, so stats cannot follow a player across devices.
 - **Wikipedia mining is cue-based, so it is not perfect.** `graph:discover` trusts a link that follows "was influenced by"/"influenced"/"inspired" or sits in a bullet list inside an influence or legacy section. Most matches are right, but a sentence can cite a cover version or a comparison rather than an influence, and legacy list items occasionally name a tribute act. Every discovered edge carries the sentence it came from, so questionable rows are auditable in `sources`; the draft status keeps them out of the game until `graph:publish` promotes the connected core.
 - **Non-music mentions are filtered out.** Politicians, writers and film-makers appear in influence prose and some carry MusicBrainz ids for spoken-word releases. Discovery requires a MusicBrainz artist id plus a Wikidata occupation profile that is at least a quarter musical, and bands need a group instance-of. That keeps Ronald Reagan and Oscar Wilde out at the cost of a few edge cases (musicians whose Wikidata occupations are dominated by acting or writing).
 - **The daily list is still 44 curated pairs.** The expanded graph is used for guessing, hints, practice and route-finding; generating a larger daily rotation from the 5,000-artist graph is the next content step.
