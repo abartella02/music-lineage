@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useServerInsertedHTML } from "next/navigation";
 import {
   createDOMRenderer,
@@ -76,8 +76,15 @@ export default function Providers({ children }: { children: ReactNode }) {
   // One Griffel renderer per request/instance so SSR styles can be collected
   // and rehydrated instead of flashing unstyled components.
   const [renderer] = useState(() => createDOMRenderer());
+  const didRenderRef = useRef(false);
 
-  useServerInsertedHTML(() => renderToStyleElements(renderer));
+  useServerInsertedHTML(() => {
+    // Next calls this once per streaming flush; renderToStyleElements returns
+    // the whole stylesheet every time, so only emit it on the first flush.
+    if (didRenderRef.current) return;
+    didRenderRef.current = true;
+    return <>{renderToStyleElements(renderer)}</>;
+  });
 
   return (
     <RendererProvider renderer={renderer}>
