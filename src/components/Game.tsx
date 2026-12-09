@@ -366,7 +366,7 @@ export default function Game(props: DailyProps) {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-bone/10">
-        <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <div className="flex items-center gap-3">
             <Logo />
             <div>
@@ -416,7 +416,7 @@ export default function Game(props: DailyProps) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-4xl flex-1 px-4 pb-20 pt-5 sm:px-6">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-20 pt-5 sm:px-6">
         <div className="mb-4 flex items-end justify-between gap-4">
           <div>
             <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-ember">

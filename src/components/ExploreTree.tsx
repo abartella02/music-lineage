@@ -140,8 +140,9 @@ function placeNodes(
   branches: ExploreBranch[],
   side: "left" | "right",
   size: { w: number; h: number },
+  limit: number,
 ): Placed[] {
-  const list = branches.slice(0, NODES_PER_SIDE);
+  const list = branches.slice(0, limit);
   if (!list.length || !size.w || !size.h) return [];
   const cx = size.w / 2;
   const cy = size.h / 2;
@@ -335,15 +336,22 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
     () => view.branches.filter((branch) => branch.relation === "influenced"),
     [view.branches],
   );
-  const leftNodes = useMemo(() => placeNodes(parents, "left", size), [parents, size]);
-  const rightNodes = useMemo(() => placeNodes(children, "right", size), [children, size]);
+  const perSide = size.w > 0 && size.w < 820 ? 6 : NODES_PER_SIDE;
+  const leftNodes = useMemo(
+    () => placeNodes(parents, "left", size, perSide),
+    [parents, size, perSide],
+  );
+  const rightNodes = useMemo(
+    () => placeNodes(children, "right", size, perSide),
+    [children, size, perSide],
+  );
   const shownOnRing = leftNodes.length + rightNodes.length;
   const hiddenCount = Math.max(0, view.branches.length - shownOnRing);
 
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-bone/10">
-        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
+        <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <Link href="/" className="flex items-center gap-3">
             <Logo />
             <span>
@@ -369,7 +377,7 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-20 pt-5 sm:px-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-20 pt-5 sm:px-6">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-ember">
@@ -432,7 +440,7 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
         <div className="overflow-x-auto pb-2 scrollbar-thin">
           <div
             ref={stageRef}
-            className={`relative mx-auto h-[720px] w-full min-w-[900px] max-w-5xl sm:h-[840px] ${
+            className={`relative mx-auto h-[720px] w-full max-w-7xl sm:h-[840px] ${
               pending ? "opacity-80" : ""
             }`}
           >

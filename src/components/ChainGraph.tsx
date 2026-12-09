@@ -87,7 +87,7 @@ function clamp(value: number, min: number, max: number): number {
 
 function heightFor(width: number): number {
   if (!width) return 350;
-  return Math.round(clamp(width * 0.6, 330, 430));
+  return Math.round(clamp(width * 0.6, 330, 520));
 }
 
 function dimensionsFor(name: string, role: Role) {
