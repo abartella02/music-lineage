@@ -210,8 +210,11 @@ function ExploreSearch({
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col items-end gap-1.5">
-      <div className="flex items-center gap-1.5">
+    <form
+      onSubmit={submit}
+      className="flex w-full flex-col items-stretch gap-1.5 sm:w-auto sm:items-end"
+    >
+      <div className="flex w-full items-center gap-1.5">
         <input
           ref={inputRef}
           value={query}
@@ -220,7 +223,7 @@ function ExploreSearch({
           aria-label="Start from an artist"
           autoComplete="off"
           spellCheck={false}
-          className="w-44 rounded-full border border-bone/15 bg-coal/70 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-bone placeholder:text-parchment/30 focus:border-bone/40 focus:outline-none"
+          className="w-full rounded-full border border-bone/15 bg-coal/70 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-bone placeholder:text-parchment/30 focus:border-bone/40 focus:outline-none sm:w-44"
         />
         <button
           type="submit"
@@ -448,17 +451,17 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
       </header>
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-20 pt-5 sm:px-6">
-        <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+        <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
           <div>
             <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-ember">
               Traverse the graph
             </p>
             <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.18em] text-parchment/40">
-              Pick a connected artist to move the node into focus
+              Pick an artist to move the node into focus
             </p>
           </div>
-          <div className="flex flex-col items-end gap-2">
-            <div className="flex items-center gap-2">
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
+            <div className="flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={back}
@@ -507,7 +510,7 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
           </p>
         ) : null}
 
-        <div className="overflow-x-auto pb-2 scrollbar-thin">
+        <div className="hidden overflow-x-auto pb-2 scrollbar-thin sm:block">
           <div
             ref={stageRef}
             className={`relative mx-auto h-[720px] w-full max-w-7xl sm:h-[840px] ${
@@ -658,7 +661,45 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
           </div>
         </div>
 
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[9px] uppercase tracking-[0.16em] text-parchment/35">
+        <article className="mb-4 overflow-hidden rounded-3xl border border-bone/15 bg-ash shadow-card sm:hidden">
+          <div className="relative h-[210px] w-full overflow-hidden bg-coal">
+            <Portrait
+              card={focus}
+              className="h-full w-full object-cover object-top"
+              monogramClassName="h-full w-full"
+            />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink via-ink/25 to-transparent" />
+            <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4">
+              <h1 className="font-display text-2xl leading-none tracking-tight text-bone">
+                {focus.name}
+              </h1>
+              {focus.imagePage ? (
+                <a
+                  href={focus.imagePage}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-mono text-[8px] uppercase tracking-[0.14em] text-parchment/40 underline-offset-4"
+                >
+                  Photo · Wikimedia
+                </a>
+              ) : null}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-1 border-t border-bone/10 p-3">
+            <Pill className={BUCKET_TONES[focus.bucket].active}>{focus.bucketLabel}</Pill>
+            {focus.era ? (
+              <Pill className="border-bone/15 text-parchment/65">{focus.era}</Pill>
+            ) : null}
+            {focus.genres[0] ? (
+              <Pill className="border-bone/10 text-parchment/50">{focus.genres[0]}</Pill>
+            ) : null}
+            <Pill className="ml-auto border-bone/10 text-parchment/35">
+              {`${focus.degree} ${focus.degree === 1 ? "link" : "links"}`}
+            </Pill>
+          </div>
+        </article>
+
+        <div className="mt-2 hidden flex-wrap items-center justify-between gap-2 font-mono text-[9px] uppercase tracking-[0.16em] text-parchment/35 sm:flex">
           <span>← ancestors · descendants →</span>
           <span>
             {shownOnRing} on the ring
@@ -668,12 +709,13 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
           </span>
         </div>
 
-        {hiddenCount > 0 ? (
-          <section
-            id="all-branches"
-            aria-label="All branches"
-            className="mt-5 scroll-mt-4 border-t border-bone/10 pt-4"
-          >
+        <section
+          id="all-branches"
+          aria-label="All branches"
+          className={`mt-5 scroll-mt-4 border-t border-bone/10 pt-4 ${
+            hiddenCount > 0 ? "" : "sm:hidden"
+          }`}
+        >
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="font-mono text-[10px] uppercase tracking-[0.28em] text-parchment/45">
                 All branches
@@ -731,7 +773,6 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
               )}
             </div>
           </section>
-        ) : null}
       </main>
     </div>
   );

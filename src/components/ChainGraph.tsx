@@ -90,10 +90,14 @@ function heightFor(width: number): number {
   return Math.round(clamp(width * 0.6, 330, 520));
 }
 
-function dimensionsFor(name: string, role: Role) {
+function dimensionsFor(name: string, role: Role, compact = false) {
   const endpoint = role !== "mid";
-  const width = clamp(name.length * 8 + 40, endpoint ? 144 : 108, endpoint ? 224 : 184);
-  const height = endpoint ? 64 : 46;
+  const width = clamp(
+    name.length * (compact ? 6 : 8) + (compact ? 28 : 40),
+    endpoint ? (compact ? 96 : 144) : (compact ? 72 : 108),
+    endpoint ? (compact ? 150 : 224) : (compact ? 120 : 184),
+  );
+  const height = endpoint ? (compact ? 46 : 64) : (compact ? 34 : 46);
   return { width, height };
 }
 
@@ -144,6 +148,7 @@ function buildGraph(
   target: Artist,
   moves: BoardMove[],
   edges: Influence[],
+  compact = false,
 ): Graph {
   const artistById = new Map<string, Artist>([[start.id, start], [target.id, target]]);
   for (const move of moves) artistById.set(move.artist.id, move.artist);
@@ -200,7 +205,7 @@ function buildGraph(
       detached,
       lane,
       phase: (hashString(`${id}:phase`) % 1000) / 1000 * Math.PI * 2,
-      ...dimensionsFor(artist.name, role),
+      ...dimensionsFor(artist.name, role, compact),
     };
   });
 
@@ -245,19 +250,22 @@ function initNodes(
 
   const startNode = nodes.find((node) => node.role === "start");
   const targetNode = nodes.find((node) => node.role === "target");
+  // Endpoints sit in opposite corners so the chain reads as a diagonal.
   const startX = startNode ? PAD + startNode.width / 2 : PAD;
+  const startY = startNode ? PAD + startNode.height / 2 : PAD;
   const targetX = targetNode ? width - PAD - targetNode.width / 2 : width - PAD;
+  const targetY = targetNode ? height - PAD - targetNode.height / 2 : height - PAD;
 
   for (const node of nodes) {
     if (node.role === "start") {
       node.x = startX;
-      node.y = height / 2;
+      node.y = startY;
       node.vx = 0;
       node.vy = 0;
       node.anchor = null;
     } else if (node.role === "target") {
       node.x = targetX;
-      node.y = height / 2;
+      node.y = targetY;
       node.vx = 0;
       node.vy = 0;
       node.anchor = null;
@@ -301,12 +309,13 @@ function initNodes(
       continue;
     }
 
-    // Place the node on its lane, with a little spread so it can find its spot.
+    // Place the node on its lane along the start -> target diagonal.
     const laneX = startX + (targetX - startX) * node.lane;
+    const laneY = startY + (targetY - startY) * node.lane;
     const point = clampToCanvas(
       node,
       laneX + jitter(`${node.id}:x`, 120),
-      height / 2 + jitter(`${node.id}:y`, height * 0.5),
+      laneY + jitter(`${node.id}:y`, height * 0.28),
       width,
       height,
     );
@@ -427,14 +436,15 @@ function step(
 
   const startNode = nodes.find((node) => node.role === "start");
   const targetNode = nodes.find((node) => node.role === "target");
-  const centerY = height / 2;
   let energy = 0;
 
   for (const node of nodes) {
     if (node.pinned || node.dragging) {
       if (node.pinned) {
-        node.x = node.role === "start" ? PAD + node.width / 2 : width - PAD - node.width / 2;
-        node.y = centerY;
+        node.x =
+          node.role === "start" ? PAD + node.width / 2 : width - PAD - node.width / 2;
+        node.y =
+          node.role === "start" ? PAD + node.height / 2 : height - PAD - node.height / 2;
         node.vx = 0;
         node.vy = 0;
       }
@@ -444,13 +454,15 @@ function step(
     let fx = forceX.get(node.id) ?? 0;
     let fy = forceY.get(node.id) ?? 0;
 
-    // Soft pull toward the node's natural place along the start -> target axis.
+    // Soft pull toward the node's natural place along the start -> target diagonal.
     if (!node.detached && startNode && targetNode) {
       const laneX = startNode.x + (targetNode.x - startNode.x) * node.lane;
+      const laneY = startNode.y + (targetNode.y - startNode.y) * node.lane;
       fx += (laneX - node.x) * LANE_PULL;
+      fy += (laneY - node.y) * GRAVITY;
+    } else {
+      fy += (height / 2 - node.y) * GRAVITY;
     }
-
-    fy += (centerY - node.y) * GRAVITY;
 
     // A dropped bubble keeps a weak tether to where the player put it.
     if (node.anchor) {
@@ -558,9 +570,11 @@ export default function ChainGraph({
   const [, bump] = useReducer((count: number) => count + 1, 0);
 
   const height = heightFor(width);
+  /** Narrow canvases get smaller nodes so the diagonal chain still fits. */
+  const compact = width > 0 && width < 520;
   const graph = useMemo(
-    () => buildGraph(start, target, moves, edges),
-    [start, target, moves, edges],
+    () => buildGraph(start, target, moves, edges, compact),
+    [start, target, moves, edges, compact],
   );
 
   // Track the available width; the canvas height follows it.
@@ -953,7 +967,13 @@ export default function ChainGraph({
                       ) : null}
                       <span
                         className={`max-w-full truncate font-display leading-tight text-bone ${
-                          node.role === "mid" ? "text-[14px]" : "text-[17px]"
+                          compact
+                            ? node.role === "mid"
+                              ? "text-[11px]"
+                              : "text-[13px]"
+                            : node.role === "mid"
+                              ? "text-[14px]"
+                              : "text-[17px]"
                         }`}
                       >
                         {node.artist.name}

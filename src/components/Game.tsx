@@ -366,19 +366,19 @@ export default function Game(props: DailyProps) {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-bone/10">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
             <Logo />
             <div>
               <h1 className="font-display text-2xl leading-none tracking-tight text-bone">
                 Lineage
               </h1>
-              <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.32em] text-parchment/45">
+              <p className="mt-1 whitespace-nowrap font-mono text-[8px] uppercase tracking-[0.22em] text-parchment/45 sm:text-[9px] sm:tracking-[0.32em]">
                 Daily influence chain
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-2">
             <button
               type="button"
               onClick={() => setShowHelp(true)}
