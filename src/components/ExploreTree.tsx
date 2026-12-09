@@ -81,6 +81,7 @@ function Portrait({
       alt={card.name}
       loading="lazy"
       decoding="async"
+      draggable={false}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
       className={className}
@@ -566,10 +567,10 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
               </button>
             ) : null}
 
-            <div className="absolute inset-0 z-20 flex items-center justify-center">
+            <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
               <article
                 key={focus.id}
-                className="animate-rise w-[280px] overflow-hidden rounded-3xl border border-bone/20 bg-ash shadow-card sm:w-[340px]"
+                className="animate-rise pointer-events-auto w-[280px] overflow-hidden rounded-3xl border border-bone/20 bg-ash shadow-card sm:w-[340px]"
               >
                 <div className="relative h-[180px] w-full overflow-hidden bg-coal sm:h-[215px]">
                   <Portrait
@@ -614,6 +615,7 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                   onPointerMove={onPointerMove}
                   onPointerUp={endDrag}
                   onPointerCancel={endDrag}
+                  onDragStart={(event) => event.preventDefault()}
                   onMouseEnter={() => setHovered(card.id)}
                   onMouseLeave={() => setHovered(null)}
                   onFocus={() => setHovered(card.id)}
@@ -623,7 +625,7 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                   title={`${card.name} · ${relation === "influencedBy" ? "ancestor" : "descendant"}`}
                   className={`group absolute z-10 flex -translate-y-1/2 cursor-pointer touch-none select-none items-center rounded-full border bg-coal/90 pr-2.5 shadow-card transition-transform duration-150 disabled:opacity-40 ${
                     active
-                      ? "scale-105 border-ember/70"
+                      ? "scale-110 border-ember/70 shadow-[0_14px_40px_rgba(0,0,0,0.5)]"
                       : "border-bone/20 hover:border-bone/40"
                   } ${travelling === card.id ? "animate-glow" : ""}`}
                   style={
