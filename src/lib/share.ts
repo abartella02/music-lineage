@@ -11,6 +11,10 @@ import type { PathStep } from "@/lib/engine/types";
 export type ShareInput = {
   mode: "daily" | "practice";
   number: number | null;
+  /** Daily only: the UTC date label shown on the board. */
+  dateLabel?: string;
+  /** Daily only: current streak after this solve. */
+  streak?: number;
   start: string;
   target: string;
   moves: number;
@@ -59,7 +63,14 @@ export function buildShareText(input: ShareInput): string {
       lines.push(`Guesses (${guesses.length}): ${guesses.join(", ")}`);
     }
   } else {
-    lines.push(`LINEAGE #${input.number ?? "—"}`, outcome, `Chain: ${chainSize}`);
+    lines.push(
+      `LINEAGE #${input.number ?? "—"}${input.dateLabel ? ` · ${input.dateLabel}` : ""}`,
+      outcome,
+      `Chain: ${chainSize}`,
+    );
+    if (input.streak && input.streak > 0) {
+      lines.push(`Streak: ${plural(input.streak, "day")}`);
+    }
   }
 
   return lines.join("\n");

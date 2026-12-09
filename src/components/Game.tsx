@@ -102,6 +102,8 @@ export default function Game(props: DailyProps) {
       buildShareText({
         mode,
         number: session.number,
+        dateLabel: mode === "daily" ? setup.dateLabel : undefined,
+        streak: mode === "daily" ? stats?.streak : undefined,
         start: session.board.start.name,
         target: session.board.target.name,
         moves: session.board.moves.length,
@@ -115,7 +117,7 @@ export default function Game(props: DailyProps) {
         chain: displayPath,
         guesses: session.board.moves.map((move) => move.artist.name),
       }),
-    [mode, session, solved, displayPath],
+    [mode, session, solved, displayPath, stats, setup.dateLabel],
   );
 
   // Restore the day's saved board and stats. The server rebuilds every link.
