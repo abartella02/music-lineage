@@ -17,6 +17,7 @@ import type {
   SolutionRequest,
 } from "@/lib/engine/types";
 import { loadGraphIndex } from "./graph";
+import { playerStats, readPlayerId, recordDailySolve } from "./players";
 
 /**
  * Server-side game rules. The client only ever sends ids and a typed name; the
@@ -169,6 +170,7 @@ function buildBoard(
 export async function getDailySetup(date: Date = new Date()): Promise<DailySetup> {
   const index = await loadGraphIndex();
   const puzzle = index.dailyPuzzle(date);
+  const playerId = await readPlayerId();
 
   return {
     number: puzzle.number,
@@ -180,6 +182,7 @@ export async function getDailySetup(date: Date = new Date()): Promise<DailySetup
     }),
     artistCount: index.artists.length,
     board: buildBoard(index, puzzle.start.id, puzzle.target.id, []),
+    stats: await playerStats(playerId, puzzle.number),
   };
 }
 
@@ -229,6 +232,21 @@ export async function submitGuess(input: unknown): Promise<GuessResult> {
     ...request.boardIds,
     artist.id,
   ]);
+
+  if (board.solved) {
+    const today = index.dailyPuzzle(new Date());
+    if (today.start.id === request.startId && today.target.id === request.targetId) {
+      const playerId = await readPlayerId();
+      if (playerId) {
+        await recordDailySolve({
+          playerId,
+          number: today.number,
+          moves: board.moves.length,
+          par: board.par,
+        });
+      }
+    }
+  }
 
   return { status: "placed", board };
 }

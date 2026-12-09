@@ -8,6 +8,7 @@ import {
   submitGuess,
 } from "@/server/game";
 import { getExploreBranches, resolveArtistQuery } from "@/server/explore";
+import { currentPlayerStats, readPlayerId, touchPlayer } from "@/server/players";
 import type { ArtistLookup, ExploreBranch } from "@/lib/engine/explore-types";
 import type {
   BoardRequest,
@@ -19,6 +20,7 @@ import type {
   PathStep,
   PracticeRequest,
   SolutionRequest,
+  Stats,
 } from "@/lib/engine/types";
 
 /**
@@ -26,24 +28,39 @@ import type {
  * direct POST that bypasses these signatures still cannot trust its input.
  */
 
+/** Counts the player as active today; never fails the action itself. */
+async function markActivity(): Promise<void> {
+  const playerId = await readPlayerId();
+  if (playerId) await touchPlayer(playerId);
+}
+
 export async function submitGuessAction(input: GuessRequest): Promise<GuessResult> {
+  await markActivity();
   return submitGuess(input);
 }
 
 export async function restoreBoardAction(input: BoardRequest): Promise<BoardState | null> {
+  await markActivity();
   return restoreBoard(input);
 }
 
 export async function requestHintAction(input: HintRequest): Promise<HintResult> {
+  await markActivity();
   return requestHint(input);
 }
 
 export async function revealSolutionAction(input: SolutionRequest): Promise<PathStep[]> {
+  await markActivity();
   return revealSolution(input);
 }
 
 export async function newPracticeBoardAction(input: PracticeRequest): Promise<BoardState> {
+  await markActivity();
   return newPracticeBoard(input);
+}
+
+export async function playerStatsAction(): Promise<Stats> {
+  return currentPlayerStats();
 }
 
 export async function resolveArtistAction(query: string): Promise<ArtistLookup> {

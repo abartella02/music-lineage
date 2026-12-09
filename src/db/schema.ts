@@ -238,6 +238,54 @@ export const influenceSources = pgTable(
 );
 
 /**
+ * Anonymous players. The browser receives an opaque id in an HttpOnly cookie;
+ * no account, email or IP address is stored. Used only for streaks and
+ * aggregate "how many people played" counts.
+ */
+export const players = pgTable("players", {
+  id: text("id").primaryKey(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** One row per player per UTC day they interacted, for daily active counts. */
+export const playerDays = pgTable(
+  "player_days",
+  {
+    playerId: text("player_id")
+      .notNull()
+      .references(() => players.id, { onDelete: "cascade" }),
+    /** UTC day, YYYY-MM-DD. */
+    day: text("day").notNull(),
+    firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.playerId, table.day] }),
+    index("player_days_day_idx").on(table.day),
+  ],
+);
+
+/** First solve of each daily puzzle per player: the source for streaks. */
+export const dailySolves = pgTable(
+  "daily_solves",
+  {
+    playerId: text("player_id")
+      .notNull()
+      .references(() => players.id, { onDelete: "cascade" }),
+    puzzleNumber: integer("puzzle_number").notNull(),
+    moves: integer("moves").notNull(),
+    par: integer("par").notNull(),
+    hints: integer("hints").notNull().default(0),
+    solvedAt: timestamp("solved_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.playerId, table.puzzleNumber] }),
+    index("daily_solves_number_idx").on(table.puzzleNumber),
+  ],
+);
+
+/**
  * Puzzles are identified by their position in the daily rotation rather than
  * by the date they run: the daily number is derived from the date, so the same
  * cycle repeats without rewriting rows.

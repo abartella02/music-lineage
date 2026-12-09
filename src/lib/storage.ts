@@ -1,7 +1,10 @@
 import {
   PRACTICE_BUCKET_IDS,
   type PracticeBucket,
+  type Stats,
 } from "@/lib/engine/types";
+
+export type { Stats };
 
 export type SavedDaily = {
   ids: string[];
@@ -10,16 +13,7 @@ export type SavedDaily = {
   gaveUp: boolean;
 };
 
-export type Stats = {
-  solved: number;
-  streak: number;
-  maxStreak: number;
-  lastSolvedPuzzle: number | null;
-  distribution: Record<string, number>;
-};
-
 const DAILY_KEY = "lineage:daily:";
-const STATS_KEY = "lineage:stats";
 
 function canStore(): boolean {
   return typeof window !== "undefined" && !!window.localStorage;
@@ -52,36 +46,6 @@ export function saveDaily(puzzleNumber: number, state: SavedDaily): void {
   }
 }
 
-export function emptyStats(): Stats {
-  return {
-    solved: 0,
-    streak: 0,
-    maxStreak: 0,
-    lastSolvedPuzzle: null,
-    distribution: {},
-  };
-}
-
-export function loadStats(): Stats {
-  if (!canStore()) return emptyStats();
-  try {
-    const raw = window.localStorage.getItem(STATS_KEY);
-    if (!raw) return emptyStats();
-    return { ...emptyStats(), ...(JSON.parse(raw) as Partial<Stats>) } as Stats;
-  } catch {
-    return emptyStats();
-  }
-}
-
-export function saveStats(stats: Stats): void {
-  if (!canStore()) return;
-  try {
-    window.localStorage.setItem(STATS_KEY, JSON.stringify(stats));
-  } catch {
-    // ignore
-  }
-}
-
 const PRACTICE_BUCKET_KEY = "lineage:practice-bucket";
 
 export function loadPracticeBucket(): PracticeBucket {
@@ -104,35 +68,4 @@ export function savePracticeBucket(bucket: PracticeBucket): void {
   } catch {
     // ignore
   }
-}
-
-function bucket(moves: number): string {
-  if (moves <= 1) return "1";
-  if (moves <= 2) return "2";
-  if (moves <= 3) return "3";
-  if (moves <= 4) return "4";
-  if (moves <= 5) return "5";
-  if (moves <= 6) return "6";
-  return "7+";
-}
-
-export function recordSolve(
-  stats: Stats,
-  puzzleNumber: number,
-  moves: number,
-): Stats {
-  if (stats.lastSolvedPuzzle === puzzleNumber) return stats;
-  const continuing = stats.lastSolvedPuzzle === puzzleNumber - 1;
-  const streak = continuing ? stats.streak + 1 : 1;
-  const key = bucket(moves);
-  return {
-    solved: stats.solved + 1,
-    streak,
-    maxStreak: Math.max(stats.maxStreak, streak),
-    lastSolvedPuzzle: puzzleNumber,
-    distribution: {
-      ...stats.distribution,
-      [key]: (stats.distribution[key] ?? 0) + 1,
-    },
-  };
 }

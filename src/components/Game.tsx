@@ -5,6 +5,7 @@ import type { FormEvent } from "react";
 import Link from "next/link";
 import {
   newPracticeBoardAction,
+  playerStatsAction,
   requestHintAction,
   restoreBoardAction,
   revealSolutionAction,
@@ -22,11 +23,8 @@ import { buildShareText } from "@/lib/share";
 import {
   loadDaily,
   loadPracticeBucket,
-  loadStats,
-  recordSolve,
   saveDaily,
   savePracticeBucket,
-  saveStats,
   type Stats,
 } from "@/lib/storage";
 import { BUCKET_TONES } from "./bucket-tones";
@@ -64,7 +62,7 @@ export default function Game(props: DailyProps) {
   const [daily, setDaily] = useState<Session>(() => makeSession(setup.board, setup.number));
   const [practice, setPractice] = useState<Session | null>(null);
   const [hydrated, setHydrated] = useState(false);
-  const [stats, setStats] = useState<Stats | null>(null);
+  const [stats, setStats] = useState<Stats | null>(setup.stats);
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<Artist[]>([]);
@@ -120,12 +118,10 @@ export default function Game(props: DailyProps) {
     [mode, session, solved, displayPath, stats, setup.dateLabel],
   );
 
-  // Restore the day's saved board and stats. The server rebuilds every link.
+  // Restore the day's saved board. The server owns stats and rebuilds every link.
   useEffect(() => {
     let cancelled = false;
     const saved = loadDaily(setup.number);
-    const savedStats = loadStats();
-    setStats(savedStats);
     setBucket(loadPracticeBucket());
 
     if (!saved || saved.ids.length === 0) {
@@ -172,15 +168,20 @@ export default function Game(props: DailyProps) {
     });
   }, [daily, hydrated, setup.number]);
 
-  // Record the first solve of the day exactly once.
+  // The server records the solve; pull the authoritative streak back once.
+  const syncedSolve = useRef<number | null>(null);
   useEffect(() => {
-    if (!hydrated || !stats || !daily.board.solved) return;
-    const next = recordSolve(stats, setup.number, daily.board.moves.length);
-    if (next !== stats) {
-      setStats(next);
-      saveStats(next);
-    }
-  }, [daily.board.moves.length, daily.board.solved, hydrated, setup.number, stats]);
+    if (!hydrated || !daily.board.solved) return;
+    if (syncedSolve.current === setup.number) return;
+    syncedSolve.current = setup.number;
+    playerStatsAction()
+      .then((next) => {
+        setStats(next);
+      })
+      .catch(() => {
+        // Keep the last known stats if the refresh fails.
+      });
+  }, [daily.board.solved, hydrated, setup.number]);
 
   const updateSession = (updater: (current: Session) => Session) => {
     if (mode === "daily") setDaily(updater);

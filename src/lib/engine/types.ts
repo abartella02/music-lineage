@@ -80,12 +80,23 @@ export type PathStep = {
   name: string;
 };
 
+/** Streaks and solve distribution, authoritative on the server. */
+export type Stats = {
+  solved: number;
+  streak: number;
+  maxStreak: number;
+  lastSolvedPuzzle: number | null;
+  distribution: Record<string, number>;
+};
+
 /** One day's puzzle, already projected into the client-safe board shape. */
 export type DailySetup = {
   number: number;
   dateLabel: string;
   artistCount: number;
   board: BoardState;
+  /** Server-side player stats; empty for a first visit. */
+  stats: Stats;
 };
 
 export type BoardRequest = {
