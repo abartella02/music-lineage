@@ -25,7 +25,7 @@ export default function RootLayout({
 }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="en" data-scroll-behavior="smooth">
-      <body className="paper min-h-screen">
+      <body>
         <Providers>{children}</Providers>
       </body>
     </html>

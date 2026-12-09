@@ -3,7 +3,21 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
-import { Button, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
+import {
+  AppBar,
+  Box,
+  Button,
+  Chip,
+  Container,
+  Link as MuiLink,
+  Paper,
+  Stack,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+  Toolbar,
+  Typography,
+} from "@mui/material";
 import {
   newPracticeBoardAction,
   playerStatsAction,
@@ -373,37 +387,57 @@ export default function Game(props: DailyProps) {
   const hintsLeft = Math.max(0, MAX_HINTS - session.hints);
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="border-b border-bone/10">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
+    <Box sx={{ display: "flex", minHeight: "100vh", flexDirection: "column" }}>
+      <AppBar position="static">
+        <Toolbar
+          sx={{
+            mx: "auto",
+            width: "100%",
+            maxWidth: 1200,
+            px: { xs: 2, sm: 3 },
+            py: 2,
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 2,
+            borderBottom: 1,
+            borderColor: "divider",
+          }}
+        >
+          <Stack direction="row" spacing={1.5} sx={{ minWidth: 0, alignItems: "center" }}>
             <Logo />
-            <div>
-              <h1 className="font-display text-2xl leading-none tracking-tight text-bone">
+            <Box>
+              <Typography
+                variant="h1"
+                sx={{ fontSize: { xs: "1.5rem", sm: "1.65rem" }, color: "text.primary" }}
+              >
                 Lineage
-              </h1>
-              <p className="mt-1 whitespace-nowrap font-mono text-[8px] uppercase tracking-[0.22em] text-parchment/45 sm:text-[9px] sm:tracking-[0.32em]">
+              </Typography>
+              <Typography
+                variant="overline"
+                sx={{
+                  display: "block",
+                  mt: 0.5,
+                  color: "text.disabled",
+                  fontSize: 9,
+                  letterSpacing: "0.28em",
+                  whiteSpace: "nowrap",
+                }}
+              >
                 Daily influence chain
-              </p>
-            </div>
-          </div>
-          <div className="ml-auto flex items-center gap-2">
+              </Typography>
+            </Box>
+          </Stack>
+          <Stack direction="row" spacing={1} sx={{ ml: "auto", alignItems: "center" }}>
             <Button
               variant="text"
               size="small"
               onClick={() => setShowHelp(true)}
-              className="hidden sm:inline-flex"
-              sx={{ color: "text.secondary" }}
+              sx={{ display: { xs: "none", sm: "inline-flex" }, color: "text.secondary" }}
             >
               How to play
             </Button>
-            <Button
-              component={Link}
-              href="/explore"
-              variant="outlined"
-              size="small"
-              sx={{ color: "text.secondary", borderColor: "divider" }}
-            >
+            <Button component={Link} href="/explore" variant="outlined" size="small">
               Explore
             </Button>
             <ToggleButtonGroup
@@ -418,42 +452,49 @@ export default function Game(props: DailyProps) {
               <ToggleButton value="daily">Daily</ToggleButton>
               <ToggleButton value="practice">Practice</ToggleButton>
             </ToggleButtonGroup>
-          </div>
-        </div>
-      </header>
+          </Stack>
+        </Toolbar>
+      </AppBar>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-20 pt-5 sm:px-6">
-        <div className="mb-4 flex items-end justify-between gap-4">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-ember">
+      <Container component="main" maxWidth="lg" sx={{ flex: 1, pb: 12, pt: 3 }}>
+        <Stack
+          direction="row"
+          spacing={2}
+          sx={{ mb: 2, alignItems: "flex-end", justifyContent: "space-between" }}
+        >
+          <Box>
+            <Typography variant="overline" sx={{ color: "primary.main", letterSpacing: "0.3em" }}>
               {mode === "practice" ? "Practice pair" : `Daily #${session.number ?? "—"}`}
-            </p>
-            <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.18em] text-parchment/40">
-              {mode === "practice" ? "No streak · no wait" : setup.dateLabel}
-            </p>
-          </div>
-          <div className="text-right font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/50">
-            <p>
-              <span className="text-bone">{session.board.moves.length}</span>{" "}
-              {session.board.moves.length === 1 ? "move" : "moves"}
-            </p>
-            <p className="mt-1">
-              par <span className="text-bone/80">{session.board.par}</span>
-            </p>
-          </div>
-        </div>
-
-        {mode === "practice" ? (
-          <div className="mb-3 flex flex-wrap items-center gap-2">
+            </Typography>
             <Typography
               variant="caption"
-              sx={{
-                color: "text.secondary",
-                textTransform: "uppercase",
-                letterSpacing: "0.22em",
-                fontSize: 9,
-              }}
+              sx={{ display: "block", mt: 0.5, color: "text.disabled", letterSpacing: "0.18em" }}
             >
+              {mode === "practice" ? "No streak · no wait" : setup.dateLabel}
+            </Typography>
+          </Box>
+          <Box sx={{ textAlign: "right" }}>
+            <Typography variant="overline" sx={{ color: "text.secondary", letterSpacing: "0.16em" }}>
+              <Box component="span" sx={{ color: "text.primary" }}>
+                {session.board.moves.length}
+              </Box>{" "}
+              {session.board.moves.length === 1 ? "move" : "moves"}
+            </Typography>
+            <Typography
+              variant="overline"
+              sx={{ display: "block", mt: 0.5, color: "text.disabled", letterSpacing: "0.16em" }}
+            >
+              par{" "}
+              <Box component="span" sx={{ color: "text.secondary" }}>
+                {session.board.par}
+              </Box>
+            </Typography>
+          </Box>
+        </Stack>
+
+        {mode === "practice" ? (
+          <Stack direction="row" spacing={1.5} sx={{ mb: 1.5, alignItems: "center", flexWrap: "wrap" }}>
+            <Typography variant="overline" sx={{ color: "text.disabled", fontSize: 9 }}>
               Difficulty
             </Typography>
             <ToggleButtonGroup
@@ -481,120 +522,149 @@ export default function Game(props: DailyProps) {
                 </ToggleButton>
               ))}
             </ToggleButtonGroup>
-          </div>
+          </Stack>
         ) : null}
 
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-y border-bone/10 py-3">
-          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-parchment/50">
+        <Stack
+          direction="row"
+          spacing={1.5}
+          sx={{
+            mt: 2.5,
+            py: 1.5,
+            borderTop: 1,
+            borderBottom: 1,
+            borderColor: "divider",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          <Typography variant="overline" sx={{ color: "text.secondary", letterSpacing: "0.18em" }}>
             {finished ? (
-              <span className={solved ? "text-acid" : "text-ember"}>
+              <Box component="span" sx={{ color: solved ? "secondary.main" : "primary.main" }}>
                 {solved ? "Chain closed" : "Route revealed"}
-              </span>
+              </Box>
             ) : (
               "Link to any name already placed"
             )}
-          </p>
-          <div className="flex items-center gap-2">
+          </Typography>
+          <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
             {mode === "practice" && !finished ? (
-              <button
-                type="button"
+              <Button
+                size="small"
+                variant="text"
                 onClick={() => void startPractice()}
                 disabled={pending}
-                className="rounded-full px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-parchment/35 transition hover:text-bone disabled:opacity-35"
               >
                 New pair
-              </button>
+              </Button>
             ) : null}
             {!finished ? (
               <>
-                <button
-                  type="button"
+                <Button
+                  size="small"
+                  variant="outlined"
                   onClick={() => void takeHint()}
                   disabled={hintsLeft === 0 || pending}
-                  className="rounded-full border border-bone/15 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-parchment/70 transition hover:border-ember/50 hover:text-ember disabled:cursor-not-allowed disabled:opacity-35"
                 >
                   Hint · {hintsLeft} left
-                </button>
+                </Button>
                 {confirmGiveUp ? (
-                  <span className="flex items-center gap-1">
-                    <button
-                      type="button"
+                  <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      color="error"
                       onClick={() => void giveUp()}
                       disabled={pending}
-                      className="rounded-full border border-rust/50 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-rust transition hover:bg-rust/10 disabled:opacity-35"
                     >
                       {pending ? "Loading…" : "Show route"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmGiveUp(false)}
-                      className="px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-parchment/50 hover:text-bone"
-                    >
+                    </Button>
+                    <Button size="small" variant="text" onClick={() => setConfirmGiveUp(false)}>
                       Cancel
-                    </button>
-                  </span>
+                    </Button>
+                  </Stack>
                 ) : (
-                  <button
-                    type="button"
+                  <Button
+                    size="small"
+                    variant="text"
+                    color="error"
                     onClick={() => setConfirmGiveUp(true)}
                     disabled={pending}
-                    className="rounded-full px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-parchment/35 transition hover:text-rust disabled:opacity-35"
                   >
                     Give up
-                  </button>
+                  </Button>
                 )}
               </>
             ) : (
               <>
-                <button
-                  type="button"
+                <Button
+                  size="small"
+                  variant="outlined"
                   onClick={() => void openResult()}
                   disabled={pending}
-                  className="rounded-full border border-bone/20 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-bone transition hover:bg-ash disabled:opacity-35"
                 >
                   View result
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  size="small"
+                  variant="text"
                   onClick={() => void startPractice()}
                   disabled={pending}
-                  className="rounded-full px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-parchment/50 transition hover:text-bone disabled:opacity-35"
                 >
                   New pair
-                </button>
+                </Button>
               </>
             )}
-          </div>
-        </div>
+          </Stack>
+        </Stack>
 
         {!finished && hints.length ? (
-          <div className="mt-4 space-y-2">
+          <Stack spacing={1} sx={{ mt: 2 }}>
             {hints.map((hint) => (
-              <div
+              <Paper
                 key={hint.id}
                 role="status"
-                className="animate-rise rounded-xl border border-ember/25 bg-ember/[0.06] px-4 py-3 text-sm text-parchment/80"
+                sx={{
+                  px: 2,
+                  py: 1.5,
+                  borderColor: "rgba(232,163,61,0.25)",
+                  backgroundColor: "rgba(232,163,61,0.06)",
+                }}
               >
-                <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ember">
-                  Hint
-                </span>{" "}
-                Try{" "}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setValue(hint.name);
-                    setError(null);
-                    setSuggestions([]);
-                    inputRef.current?.focus();
-                  }}
-                  className="font-semibold text-bone underline decoration-ember/50 underline-offset-2 hover:text-ember"
+                <Typography
+                  variant="overline"
+                  sx={{ color: "primary.main", letterSpacing: "0.2em" }}
                 >
-                  {hint.name}
-                </button>
-                . It sits on a real path toward {session.board.target.name}.
-              </div>
+                  Hint
+                </Typography>{" "}
+                <Typography variant="body2" component="span" sx={{ color: "text.secondary" }}>
+                  Try{" "}
+                  <MuiLink
+                    component="button"
+                    type="button"
+                    onClick={() => {
+                      setValue(hint.name);
+                      setError(null);
+                      setSuggestions([]);
+                      inputRef.current?.focus();
+                    }}
+                    sx={{
+                      color: "text.primary",
+                      fontWeight: 600,
+                      textDecoration: "underline",
+                      textDecorationColor: "rgba(232,163,61,0.5)",
+                      textUnderlineOffset: 2,
+                      "&:hover": { color: "primary.main" },
+                    }}
+                  >
+                    {hint.name}
+                  </MuiLink>
+                  . It sits on a real path toward {session.board.target.name}.
+                </Typography>
+              </Paper>
             ))}
-          </div>
+          </Stack>
         ) : null}
 
         <ChainGraph
@@ -606,46 +676,60 @@ export default function Game(props: DailyProps) {
           winPath={winPath}
         />
 
-        <div className="mt-5">
+        <Box sx={{ mt: 3 }}>
           {finished ? (
-            <div className="flex flex-col items-center justify-between gap-3 rounded-2xl border border-bone/15 bg-coal/95 px-4 py-3 shadow-card backdrop-blur sm:flex-row">
-              <p className="text-sm text-parchment/70">
+            <Paper
+              sx={{
+                display: "flex",
+                flexDirection: { xs: "column", sm: "row" },
+                alignItems: { sm: "center" },
+                justifyContent: "space-between",
+                gap: 2,
+                px: 2,
+                py: 1.5,
+              }}
+            >
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>
                 {solved ? (
                   <>
-                    <span className="font-semibold text-acid">Connected.</span>{" "}
+                    <Box component="span" sx={{ color: "secondary.main", fontWeight: 600 }}>
+                      Connected.
+                    </Box>{" "}
                     {session.board.moves.length}{" "}
                     {session.board.moves.length === 1 ? "move" : "moves"}
                     {session.board.moves.length <= session.board.par ? " — a perfect line." : "."}
                   </>
                 ) : (
                   <>
-                    <span className="font-semibold text-ember">Route revealed.</span> Try another
-                    pair when you are ready.
+                    <Box component="span" sx={{ color: "primary.main", fontWeight: 600 }}>
+                      Route revealed.
+                    </Box>{" "}
+                    Try another pair when you are ready.
                   </>
                 )}
-              </p>
-              <div className="flex w-full gap-2 sm:w-auto">
-                <button
-                  type="button"
+              </Typography>
+              <Stack direction="row" spacing={1} sx={{ width: { xs: "100%", sm: "auto" } }}>
+                <Button
+                  variant="contained"
                   onClick={() => void openResult()}
                   disabled={pending}
-                  className="flex-1 rounded-xl bg-bone px-4 py-2.5 text-sm font-semibold text-ink transition hover:bg-parchment sm:flex-none"
+                  sx={{ flex: { xs: 1, sm: "none" } }}
                 >
                   Result
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  variant="outlined"
                   onClick={() => void startPractice()}
                   disabled={pending}
-                  className="flex-1 rounded-xl border border-bone/15 px-4 py-2.5 text-sm text-bone transition hover:bg-ash sm:flex-none"
+                  sx={{ flex: { xs: 1, sm: "none" } }}
                 >
                   New pair
-                </button>
-              </div>
-            </div>
+                </Button>
+              </Stack>
+            </Paper>
           ) : (
-            <form onSubmit={onSubmit}>
-              <div className="flex items-stretch gap-2">
+            <Box component="form" onSubmit={onSubmit}>
+              <Stack direction="row" spacing={1} sx={{ alignItems: "stretch" }}>
                 <TextField
                   inputRef={inputRef}
                   value={value}
@@ -675,54 +759,90 @@ export default function Game(props: DailyProps) {
                 >
                   {pending ? "Linking…" : "Link"}
                 </Button>
-              </div>
-              <div aria-live="polite">
+              </Stack>
+              <Box aria-live="polite">
                 {error ? (
-                  <div className="px-3 pb-2 pt-1">
-                    <p className="text-[12px] leading-relaxed text-rust">{error}</p>
+                  <Box sx={{ px: 2, pt: 1, pb: 1 }}>
+                    <Typography variant="body2" sx={{ color: "error.main" }}>
+                      {error}
+                    </Typography>
                     {suggestions.length ? (
-                      <div className="mt-2 flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/40">
+                      <Stack
+                        direction="row"
+                        spacing={1}
+                        sx={{ mt: 1, flexWrap: "wrap", alignItems: "center" }}
+                      >
+                        <Typography
+                          variant="overline"
+                          sx={{ color: "text.disabled", letterSpacing: "0.16em" }}
+                        >
                           Did you mean
-                        </span>
+                        </Typography>
                         {suggestions.map((artist) => (
-                          <button
+                          <Chip
                             key={artist.id}
-                            type="button"
+                            label={artist.name}
+                            variant="outlined"
                             onClick={() => {
                               setValue(artist.name);
                               setError(null);
                               setSuggestions([]);
                               inputRef.current?.focus();
                             }}
-                            className="rounded-full border border-bone/15 px-2.5 py-1 text-[11px] text-parchment/80 transition hover:border-ember/40 hover:text-bone"
-                          >
-                            {artist.name}
-                          </button>
+                            sx={{
+                              textTransform: "none",
+                              fontFamily: "inherit",
+                              letterSpacing: 0,
+                              fontSize: "0.75rem",
+                            }}
+                          />
                         ))}
-                      </div>
+                      </Stack>
                     ) : null}
-                  </div>
+                  </Box>
                 ) : null}
-              </div>
-            </form>
+              </Box>
+            </Box>
           )}
-        </div>
+        </Box>
 
-        <footer className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-bone/10 pt-4 font-mono text-[9px] uppercase tracking-[0.18em] text-parchment/30">
-          <span>
-            {setup.artistCount.toLocaleString("en-US")} artists · documented & dataset links
-          </span>
-          <button
-            type="button"
+        <Stack
+          component="footer"
+          direction="row"
+          spacing={1}
+          sx={{
+            mt: 4,
+            pt: 2,
+            borderTop: 1,
+            borderColor: "divider",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          <Typography variant="overline" sx={{ color: "text.disabled", letterSpacing: "0.18em" }}>
+            {setup.artistCount.toLocaleString("en-US")} artists · documented &amp; dataset links
+          </Typography>
+          <Button
+            size="small"
+            variant="text"
             onClick={() => setShowHelp(true)}
-            className="transition hover:text-parchment/70 sm:hidden"
+            sx={{ display: { sm: "none" } }}
           >
             How to play
-          </button>
-          <span className="hidden sm:inline">Connect, do not collect</span>
-        </footer>
-      </main>
+          </Button>
+          <Typography
+            variant="overline"
+            sx={{
+              display: { xs: "none", sm: "block" },
+              color: "text.disabled",
+              letterSpacing: "0.18em",
+            }}
+          >
+            Connect, do not collect
+          </Typography>
+        </Stack>
+      </Container>
 
       <HowToPlay open={showHelp} onClose={() => setShowHelp(false)} />
       <WinDialog
@@ -739,8 +859,6 @@ export default function Game(props: DailyProps) {
         shareText={shareText}
         onPractice={() => void startPractice()}
       />
-    </div>
+    </Box>
   );
 }
-
-

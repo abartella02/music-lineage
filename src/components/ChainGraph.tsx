@@ -8,6 +8,7 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import { Box, ButtonBase, Chip, Paper, Stack, Typography } from "@mui/material";
 import type { Artist, BoardMove, Influence } from "@/lib/engine/types";
 
 type ChainGraphProps = {
@@ -760,9 +761,19 @@ export default function ChainGraph({
   };
 
   return (
-    <section aria-label="Influence web" className="mt-6">
-      <div className="graph-paper overflow-hidden rounded-2xl border border-bone/12 bg-ink/40">
-        <div ref={wrapperRef} className="relative w-full" style={{ height }}>
+    <Box component="section" aria-label="Influence web" sx={{ mt: 4 }}>
+      <Paper
+        sx={{
+          overflow: "hidden",
+          borderColor: "divider",
+          backgroundColor: "rgba(12,11,9,0.4)",
+          backgroundImage:
+            "radial-gradient(90% 120% at 50% 0%, rgba(232,163,61,0.05), transparent 62%), radial-gradient(circle at 1px 1px, rgba(242,234,216,0.07) 1px, transparent 0)",
+          backgroundSize: "100% 100%, 22px 22px",
+          backgroundPosition: "0 0, -1px -1px",
+        }}
+      >
+        <Box ref={wrapperRef} sx={{ position: "relative", width: "100%" }} style={{ height }}>
           {width ? (
             <>
               <svg
@@ -900,24 +911,26 @@ export default function ChainGraph({
                 const isNeighbour = !neighbours || neighbours.has(node.id);
                 const isWin = solved && winIds.has(node.id);
 
-                const roleClass = node.detached
-                  ? "border-dashed border-bone/25 bg-coal/60"
+                const borderColor = node.detached
+                  ? "rgba(242,234,216,0.25)"
                   : node.role === "start"
-                    ? "border-ember/45 bg-gradient-to-b from-ember/[0.12] to-coal"
+                    ? "rgba(232,163,61,0.45)"
                     : node.role === "target"
-                      ? "border-acid/40 bg-gradient-to-b from-acid/[0.10] to-coal"
-                      : "border-bone/15 bg-coal/95";
+                      ? "rgba(182,227,107,0.4)"
+                      : "rgba(242,234,216,0.15)";
 
-                const stateClass = isActive
-                  ? "border-ember/70 ring-1 ring-ember/30"
-                  : isWin
-                    ? "border-acid/45"
-                    : "";
+                const background = node.detached
+                  ? "rgba(20,19,16,0.6)"
+                  : node.role === "start"
+                    ? "linear-gradient(180deg, rgba(232,163,61,0.12), #141310)"
+                    : node.role === "target"
+                      ? "linear-gradient(180deg, rgba(182,227,107,0.10), #141310)"
+                      : "rgba(20,19,16,0.95)";
 
                 return (
-                  <button
+                  <ButtonBase
                     key={node.id}
-                    type="button"
+                    disableRipple
                     onPointerDown={(event) => beginDrag(event, node)}
                     onPointerMove={moveDrag}
                     onPointerUp={endDrag}
@@ -946,96 +959,188 @@ export default function ChainGraph({
                       setHovered((current) => (current === node.id ? null : current));
                     }}
                     aria-pressed={selected === node.id}
+                    aria-label={`${node.artist.name}${node.pinned ? "" : " — drag to reposition"}`}
                     title={`${node.artist.name}${
                       node.artist.genres.length ? ` — ${node.artist.genres.join(", ")}` : ""
                     }${node.pinned ? "" : " · drag to reposition"}`}
-                    className={`animate-rise absolute flex touch-none select-none items-center justify-center rounded-xl border px-2 text-center outline-none transition duration-200 focus-visible:ring-2 focus-visible:ring-ember/60 ${
-                      node.pinned ? "cursor-default" : "cursor-grab active:cursor-grabbing"
-                    } ${isNeighbour ? "" : "opacity-45"} ${
-                      isWin ? "shadow-[0_0_26px_rgba(182,227,107,0.13)]" : ""
-                    } ${roleClass} ${stateClass}`}
-                    style={{
+                    sx={{
+                      position: "absolute",
                       left: node.x - node.width / 2,
                       top: node.y - node.height / 2,
                       width: node.width,
                       height: node.height,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      px: 1,
+                      borderRadius: "12px",
+                      border: "1px solid",
+                      borderColor,
+                      borderStyle: node.detached ? "dashed" : "solid",
+                      background,
+                      color: "text.primary",
+                      cursor: node.pinned ? "default" : "grab",
+                      touchAction: "none",
+                      userSelect: "none",
+                      textAlign: "center",
+                      outline: "none",
+                      opacity: isNeighbour ? 1 : 0.45,
+                      transition: "border-color 200ms, box-shadow 200ms, opacity 200ms",
+                      animation: "rise 0.35s ease both",
+                      "&:active": { cursor: node.pinned ? "default" : "grabbing" },
+                      "&:focus-visible": { boxShadow: "0 0 0 2px rgba(232,163,61,0.6)" },
+                      ...(isActive && {
+                        borderColor: "rgba(232,163,61,0.7)",
+                        boxShadow: "0 0 0 1px rgba(232,163,61,0.3)",
+                      }),
+                      ...(isWin && {
+                        borderColor: "rgba(182,227,107,0.45)",
+                        boxShadow: "0 0 26px rgba(182,227,107,0.13)",
+                      }),
                     }}
                   >
-                    <span className="pointer-events-none flex h-full w-full flex-col items-center justify-center gap-0.5 px-1">
+                    <Box
+                      sx={{
+                        pointerEvents: "none",
+                        display: "flex",
+                        height: "100%",
+                        width: "100%",
+                        flexDirection: "column",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 0.25,
+                        px: 0.5,
+                      }}
+                    >
                       {node.role !== "mid" ? (
-                        <span className="sr-only">{roleTag(node.role)}</span>
+                        <Box
+                          component="span"
+                          sx={{
+                            position: "absolute",
+                            width: 1,
+                            height: 1,
+                            overflow: "hidden",
+                            clip: "rect(0 0 0 0)",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {roleTag(node.role)}
+                        </Box>
                       ) : null}
-                      <span
-                        className={`max-w-full truncate font-display leading-tight text-bone ${
-                          compact
+                      <Typography
+                        component="span"
+                        variant="h6"
+                        sx={{
+                          maxWidth: "100%",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                          lineHeight: 1.15,
+                          color: "text.primary",
+                          fontSize: compact
                             ? node.role === "mid"
-                              ? "text-[11px]"
-                              : "text-[13px]"
+                              ? "0.6875rem"
+                              : "0.8125rem"
                             : node.role === "mid"
-                              ? "text-[14px]"
-                              : "text-[17px]"
-                        }`}
+                              ? "0.875rem"
+                              : "1.0625rem",
+                        }}
                       >
                         {node.artist.name}
-                      </span>
-                    </span>
-                  </button>
+                      </Typography>
+                    </Box>
+                  </ButtonBase>
                 );
               })}
             </>
           ) : null}
-        </div>
-      </div>
+        </Box>
+      </Paper>
 
-      <div className="mt-3 min-h-[78px] rounded-xl border border-bone/10 bg-ash/40 px-4 py-3">
+      <Paper
+        sx={{
+          mt: 2,
+          minHeight: 78,
+          px: 2,
+          py: 1.5,
+          borderColor: "divider",
+          backgroundColor: "rgba(20,19,16,0.4)",
+        }}
+      >
         {activeNode ? (
-          <div>
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <p className="font-display text-lg leading-tight text-bone">
-                {activeNode.artist.name}
-              </p>
-            </div>
+          <Box>
+            <Typography variant="h6" sx={{ fontSize: "1.125rem", lineHeight: 1.2 }}>
+              {activeNode.artist.name}
+            </Typography>
             {activeNode.artist.genres.length || activeNode.artist.era ? (
-              <p className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-parchment/40">
+              <Typography
+                variant="overline"
+                sx={{
+                  display: "block",
+                  mt: 0.5,
+                  color: "text.disabled",
+                  fontSize: 9,
+                  letterSpacing: "0.12em",
+                }}
+              >
                 {activeNode.artist.genres.join(" / ")}
                 {activeNode.artist.era ? ` · ${activeNode.artist.era}` : ""}
                 {activeNode.artist.origin ? ` · ${activeNode.artist.origin}` : ""}
-              </p>
+              </Typography>
             ) : null}
-            <div className="mt-2 flex flex-wrap gap-1.5">
+            <Stack direction="row" spacing={0.75} sx={{ mt: 1.5, flexWrap: "wrap" }}>
               {activeLinks.length ? (
                 activeLinks.map((link) => (
-                  <button
+                  <Chip
                     key={link.key}
-                    type="button"
+                    variant="outlined"
                     onClick={() => setSelected(link.otherId)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-bone/10 bg-ink/40 px-2.5 py-1 text-[11px] text-parchment/70 transition hover:border-ember/40 hover:text-bone"
-                  >
-                    <span className="font-mono text-[10px] text-ember/90">
-                      {link.outgoing ? "→" : "←"}
-                    </span>
-                    {link.outgoing ? "influenced" : "influenced by"}{" "}
-                    <span className="text-bone/90">
-                      {nodeById.get(link.otherId)?.artist.name ?? link.otherId}
-                    </span>
-                  </button>
+                    label={
+                      <>
+                        <Box component="span" sx={{ mr: 0.5, color: "primary.main" }}>
+                          {link.outgoing ? "→" : "←"}
+                        </Box>
+                        {link.outgoing ? "influenced" : "influenced by"}{" "}
+                        <Box component="span" sx={{ color: "text.primary" }}>
+                          {nodeById.get(link.otherId)?.artist.name ?? link.otherId}
+                        </Box>
+                      </>
+                    }
+                    sx={{
+                      textTransform: "none",
+                      fontFamily: "inherit",
+                      letterSpacing: 0,
+                      fontSize: "0.6875rem",
+                    }}
+                  />
                 ))
               ) : (
-                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-parchment/35">
+                <Typography
+                  variant="overline"
+                  sx={{ color: "text.disabled", letterSpacing: "0.14em" }}
+                >
                   No links placed yet
-                </span>
+                </Typography>
               )}
-            </div>
+            </Stack>
             {activeNote ? (
-              <p className="mt-2 text-[11px] leading-relaxed text-parchment/40">↳ {activeNote}</p>
+              <Typography
+                variant="caption"
+                sx={{ display: "block", mt: 1, color: "text.disabled", lineHeight: 1.6 }}
+              >
+                ↳ {activeNote}
+              </Typography>
             ) : null}
-          </div>
+          </Box>
         ) : (
-          <p className="font-mono text-[10px] uppercase leading-relaxed tracking-[0.16em] text-parchment/40">
+          <Typography
+            variant="overline"
+            sx={{ color: "text.disabled", lineHeight: 1.8, letterSpacing: "0.16em" }}
+          >
             {detailText}
-          </p>
+          </Typography>
         )}
-      </div>
-    </section>
+      </Paper>
+    </Box>
   );
 }

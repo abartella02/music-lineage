@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button } from "@mui/material";
+import { Box, Button, Chip, Stack, Typography } from "@mui/material";
 import Dialog from "./Dialog";
 import type { PathStep } from "@/lib/engine/types";
 import type { Stats } from "@/lib/storage";
@@ -92,68 +92,97 @@ export default function WinDialog({
       eyebrow={practice ? "Practice pair" : `Daily #${number ?? "—"}`}
       title={title}
     >
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <p className="font-mono text-xs uppercase tracking-[0.18em] text-parchment/60">
+      <Stack spacing={2.5}>
+        <Stack direction="row" spacing={2} sx={{ flexWrap: "wrap", alignItems: "baseline" }}>
+          <Typography variant="overline" sx={{ color: "text.secondary" }}>
             {solved
               ? `${moves} ${moves === 1 ? "move" : "moves"}`
               : `${moves} ${moves === 1 ? "move" : "moves"} made`}
-            <span className="mx-2 text-bone/25">/</span>
+            <Box component="span" sx={{ mx: 1, color: "text.disabled" }}>
+              /
+            </Box>
             par {par}
-          </p>
+          </Typography>
           {hints > 0 ? (
-            <p className="font-mono text-xs uppercase tracking-[0.18em] text-ember/80">
+            <Typography variant="overline" sx={{ color: "primary.main" }}>
               {hints} {hints === 1 ? "hint" : "hints"}
-            </p>
+            </Typography>
           ) : null}
-        </div>
+        </Stack>
 
-        <div>
-          <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.28em] text-parchment/45">
+        <Box>
+          <Typography
+            variant="overline"
+            sx={{ display: "block", mb: 1, color: "text.disabled" }}
+          >
             {solved ? "Your chain" : "Shortest route"}
-          </p>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
+          </Typography>
+          <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
             {path.map((step, position) => (
-              <span key={`${step.id}-${position}`} className="flex items-center gap-2">
-                {position > 0 ? <span className="font-mono text-ember/80">→</span> : null}
-                <span className="rounded-full border border-bone/15 bg-ash px-3 py-1 text-sm text-bone">
-                  {step.name}
-                </span>
-              </span>
+              <Stack key={`${step.id}-${position}`} direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                {position > 0 ? (
+                  <Typography sx={{ color: "primary.main", fontFamily: "monospace" }}>→</Typography>
+                ) : null}
+                <Chip
+                  label={step.name}
+                  variant="outlined"
+                  sx={{
+                    textTransform: "none",
+                    fontFamily: "inherit",
+                    letterSpacing: 0,
+                    fontSize: "0.8125rem",
+                  }}
+                />
+              </Stack>
             ))}
-          </div>
-        </div>
+          </Stack>
+        </Box>
 
         {stats && !practice ? (
-          <div className="flex items-center gap-4 border-y border-bone/10 py-3 font-mono text-[11px] uppercase tracking-[0.18em] text-parchment/60">
-            <span>
-              <span className="text-ember">🔥</span> {stats.streak} streak
-            </span>
-            <span>{stats.solved} solved</span>
-            <span>best {stats.maxStreak}</span>
-          </div>
+          <Stack
+            direction="row"
+            spacing={2}
+            sx={{ py: 1.5, borderTop: 1, borderBottom: 1, borderColor: "divider" }}
+          >
+            <Typography variant="overline" sx={{ color: "text.secondary" }}>
+              <Box component="span" sx={{ color: "primary.main" }}>
+                🔥
+              </Box>{" "}
+              {stats.streak} streak
+            </Typography>
+            <Typography variant="overline" sx={{ color: "text.secondary" }}>
+              {stats.solved} solved
+            </Typography>
+            <Typography variant="overline" sx={{ color: "text.secondary" }}>
+              best {stats.maxStreak}
+            </Typography>
+          </Stack>
         ) : null}
 
         {!practice ? (
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-parchment/45">
-            Next puzzle in <span className="text-bone/80">{countdown}</span> UTC
-          </p>
+          <Typography variant="overline" sx={{ color: "text.disabled" }}>
+            Next puzzle in{" "}
+            <Box component="span" sx={{ color: "text.secondary" }}>
+              {countdown}
+            </Box>{" "}
+            UTC
+          </Typography>
         ) : null}
 
-        <div className="flex flex-col gap-2">
+        <Stack spacing={1}>
           <Button fullWidth variant="contained" size="large" onClick={copy}>
             {copied ? "Copied to clipboard ✓" : "Copy result"}
           </Button>
-          <div className="grid grid-cols-2 gap-2">
-            <Button variant="outlined" onClick={onPractice}>
+          <Stack direction="row" spacing={1}>
+            <Button variant="outlined" onClick={onPractice} sx={{ flex: 1 }}>
               Practice pair
             </Button>
-            <Button variant="text" color="inherit" onClick={onClose}>
+            <Button variant="text" color="inherit" onClick={onClose} sx={{ flex: 1 }}>
               Back to board
             </Button>
-          </div>
-        </div>
-      </div>
+          </Stack>
+        </Stack>
+      </Stack>
     </Dialog>
   );
 }
