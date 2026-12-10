@@ -631,8 +631,7 @@ export default function ChainGraph({
   const nodeOrder = new Map(graph.nodes.map((node, index) => [node.id, index] as const));
 
   const indexLabel = (node: SimNode): string => {
-    if (node.role === "start") return "SRC";
-    if (node.role === "target") return "TGT";
+    if (node.role !== "mid") return "";
     const position = String(nodeOrder.get(node.id) ?? 1).padStart(2, "0");
     return node.detached ? `X${position}` : `N${position}`;
   };
@@ -924,6 +923,7 @@ export default function ChainGraph({
                 const isActive = node.id === activeId;
                 const isNeighbour = !neighbours || neighbours.has(node.id);
                 const isWin = solved && winIds.has(node.id);
+                const index = indexLabel(node);
 
                 const toneClass = isActive
                   ? "border-cyan/80 bg-[#0d2230] shadow-[0_0_20px_rgba(56,214,208,0.18)] ring-1 ring-cyan/30"
@@ -998,11 +998,13 @@ export default function ChainGraph({
                       {node.role !== "mid" ? (
                         <span className="sr-only">{roleTag(node.role)}</span>
                       ) : null}
-                      <span
-                        className={`font-mono text-[7px] uppercase leading-none tracking-[0.18em] ${indexTone}`}
-                      >
-                        {indexLabel(node)}
-                      </span>
+                      {index ? (
+                        <span
+                          className={`font-mono text-[7px] uppercase leading-none tracking-[0.18em] ${indexTone}`}
+                        >
+                          {index}
+                        </span>
+                      ) : null}
                       <span
                         className={`max-w-full truncate font-display uppercase leading-tight tracking-[0.06em] ${
                           isWin && !isActive ? "text-acid" : "text-bone"

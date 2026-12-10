@@ -10,8 +10,9 @@ Live: `http://localhost:3002`
 - [x] **Top status / hints** — keep Puzzle and Moves; remove Status and Hints.
   - Revised to **Puzzle · Moves · Shortest · Streak** (shortest solve today + personal streak).
   - Approved and committed.
-- [ ] **`src` / `tgt` labels** — remove or replace the terminal codes on the board nodes. *(in progress)*
-- [ ] **Numbered nodes** — remove `N01`-style numbering from placed artists.
+- [x] **`src` / `tgt` labels** — remove or replace the terminal codes on the board nodes.
+  - Removed from the terminal nodes; endpoints now show only the artist name. Approved and committed.
+- [ ] **Numbered nodes** — remove `N01`-style numbering from placed artists. *(in progress)*
 - [x] **Font** — keep it.
 - [ ] **Useless labelling** — review “Node map / drag mids” and similar furniture.
 - [ ] **“Return to link”** — remove it from the bottom entry section.
