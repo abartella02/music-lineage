@@ -12,9 +12,10 @@ Live: `http://localhost:3002`
   - Approved and committed.
 - [x] **`src` / `tgt` labels** — remove or replace the terminal codes on the board nodes.
   - Removed from the terminal nodes; endpoints now show only the artist name. Approved and committed.
-- [ ] **Numbered nodes** — remove `N01`-style numbering from placed artists. *(in progress)*
+- [x] **Numbered nodes** — remove `N01`-style numbering from placed artists.
+  - Removed all visible node numbering; nodes show only the artist name. Approved and committed.
 - [x] **Font** — keep it.
-- [ ] **Useless labelling** — review “Node map / drag mids” and similar furniture.
+- [ ] **Useless labelling** — remove “Node map / drag mids” and similar furniture. *(in progress)*
 - [ ] **“Return to link”** — remove it from the bottom entry section.
 - [ ] **`3 N · 0 E`** — clarify or remove the node/edge counter.
 - [ ] **Inspector spacing** — remove the unnecessary newline / extra bottom space.

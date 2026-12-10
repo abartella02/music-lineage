@@ -628,13 +628,6 @@ export default function ChainGraph({
 
   const nodes = nodesRef.current;
   const nodeById = new Map(nodes.map((node) => [node.id, node]));
-  const nodeOrder = new Map(graph.nodes.map((node, index) => [node.id, index] as const));
-
-  const indexLabel = (node: SimNode): string => {
-    if (node.role !== "mid") return "";
-    const position = String(nodeOrder.get(node.id) ?? 1).padStart(2, "0");
-    return node.detached ? `X${position}` : `N${position}`;
-  };
 
   const activeId = hovered ?? selected;
   const activeNode = activeId ? nodeById.get(activeId) ?? null : null;
@@ -923,7 +916,6 @@ export default function ChainGraph({
                 const isActive = node.id === activeId;
                 const isNeighbour = !neighbours || neighbours.has(node.id);
                 const isWin = solved && winIds.has(node.id);
-                const index = indexLabel(node);
 
                 const toneClass = isActive
                   ? "border-cyan/80 bg-[#0d2230] shadow-[0_0_20px_rgba(56,214,208,0.18)] ring-1 ring-cyan/30"
@@ -936,18 +928,6 @@ export default function ChainGraph({
                         : node.role === "target"
                           ? "border-cyan/70 bg-cyan/[0.07] shadow-cyan"
                           : "border-smoke bg-coal/95 hover:border-steel/70";
-
-                const indexTone = isActive
-                  ? "text-cyan"
-                  : isWin
-                    ? "text-acid"
-                    : node.detached
-                      ? "text-rust/80"
-                      : node.role === "start"
-                        ? "text-ember"
-                        : node.role === "target"
-                          ? "text-cyan"
-                          : "text-steel/70";
 
                 return (
                   <button
@@ -997,13 +977,6 @@ export default function ChainGraph({
                     <span className="pointer-events-none flex h-full w-full flex-col items-center justify-center gap-0.5 px-1">
                       {node.role !== "mid" ? (
                         <span className="sr-only">{roleTag(node.role)}</span>
-                      ) : null}
-                      {index ? (
-                        <span
-                          className={`font-mono text-[7px] uppercase leading-none tracking-[0.18em] ${indexTone}`}
-                        >
-                          {index}
-                        </span>
                       ) : null}
                       <span
                         className={`max-w-full truncate font-display uppercase leading-tight tracking-[0.06em] ${
