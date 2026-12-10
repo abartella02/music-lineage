@@ -763,16 +763,6 @@ export default function ChainGraph({
   return (
     <section aria-label="Influence web">
       <div className="relative overflow-hidden border border-smoke/80 bg-[#08101d]">
-        <div className="flex items-center justify-between border-b border-smoke/60 px-2.5 py-1 font-mono text-[7px] uppercase tracking-[0.18em] text-steel/60">
-          <span className="flex items-center gap-1.5">
-            <span className="h-1 w-1 bg-cyan/70" />
-            Node map / drag mids
-          </span>
-          <span className="metric">
-            {nodes.length} N · {graph.edges.length} E
-          </span>
-        </div>
-
         <div ref={wrapperRef} className="console-grid relative w-full" style={{ height }}>
           <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-px bg-gradient-to-r from-transparent via-cyan/40 to-transparent" />
           <span className="pointer-events-none absolute left-1.5 top-1.5 z-10 h-2 w-2 border-l border-t border-cyan/30" />

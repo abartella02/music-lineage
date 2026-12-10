@@ -15,8 +15,9 @@ Live: `http://localhost:3002`
 - [x] **Numbered nodes** — remove `N01`-style numbering from placed artists.
   - Removed all visible node numbering; nodes show only the artist name. Approved and committed.
 - [x] **Font** — keep it.
-- [ ] **Useless labelling** — remove “Node map / drag mids” and similar furniture. *(in progress)*
-- [ ] **“Return to link”** — remove it from the bottom entry section.
+- [x] **Useless labelling** — remove “Node map / drag mids” and similar furniture.
+  - Removed the whole strip above the canvas, including the `N · E` counter. Approved and committed.
+- [ ] **“Return to link”** — remove it from the bottom entry section. *(in progress)*
 - [ ] **`3 N · 0 E`** — clarify or remove the node/edge counter.
 - [ ] **Inspector spacing** — remove the unnecessary newline / extra bottom space.
 - [ ] **Practice “Pair PX”** — replace the meaningless pair value.
