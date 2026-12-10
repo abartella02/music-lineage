@@ -1,7 +1,7 @@
 import "server-only";
 
 import { cookies } from "next/headers";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, min } from "drizzle-orm";
 import { getDb } from "@/db";
 import { dailySolves, playerDays, players } from "@/db/schema";
 import type { Stats } from "@/lib/engine/types";
@@ -73,6 +73,21 @@ export async function recordDailySolve(input: {
     await touchPlayer(input.playerId);
   } catch (error) {
     console.warn(`Could not record solve for ${input.playerId}: ${String(error)}`);
+  }
+}
+
+/** The fewest moves anyone has used on a given daily puzzle. */
+export async function shortestSolveMoves(number: number): Promise<number | null> {
+  try {
+    const db = getDb();
+    const [row] = await db
+      .select({ moves: min(dailySolves.moves) })
+      .from(dailySolves)
+      .where(eq(dailySolves.puzzleNumber, number));
+    return row?.moves ?? null;
+  } catch (error) {
+    console.warn(`Could not read the shortest solve for puzzle ${number}: ${String(error)}`);
+    return null;
   }
 }
 

@@ -17,7 +17,7 @@ import type {
   SolutionRequest,
 } from "@/lib/engine/types";
 import { loadGraphIndex } from "./graph";
-import { playerStats, readPlayerId, recordDailySolve } from "./players";
+import { playerStats, readPlayerId, recordDailySolve, shortestSolveMoves } from "./players";
 
 /**
  * Server-side game rules. The client only ever sends ids and a typed name; the
@@ -171,6 +171,10 @@ export async function getDailySetup(date: Date = new Date()): Promise<DailySetup
   const index = await loadGraphIndex();
   const puzzle = index.dailyPuzzle(date);
   const playerId = await readPlayerId();
+  const [stats, shortestSolveToday] = await Promise.all([
+    playerStats(playerId, puzzle.number),
+    shortestSolveMoves(puzzle.number),
+  ]);
 
   return {
     number: puzzle.number,
@@ -181,8 +185,9 @@ export async function getDailySetup(date: Date = new Date()): Promise<DailySetup
       timeZone: "UTC",
     }),
     artistCount: index.artists.length,
+    shortestSolveToday,
     board: buildBoard(index, puzzle.start.id, puzzle.target.id, []),
-    stats: await playerStats(playerId, puzzle.number),
+    stats,
   };
 }
 

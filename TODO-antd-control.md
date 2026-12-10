@@ -1,0 +1,34 @@
+# Ant Design control room — review notes
+
+Branch: `feat/antd-control`
+Worktree: `C:\Shared\music-lineage-antd`
+Live: `http://localhost:3002`
+
+## Item list
+
+- [x] **Fixed bottom input** — keep it.
+- [x] **Top status / hints** — keep Puzzle and Moves; remove Status and Hints.
+  - Revised to **Puzzle · Moves · Shortest · Streak** (shortest solve today + personal streak).
+  - Approved and committed.
+- [ ] **`src` / `tgt` labels** — remove or replace the terminal codes on the board nodes. *(in progress)*
+- [ ] **Numbered nodes** — remove `N01`-style numbering from placed artists.
+- [x] **Font** — keep it.
+- [ ] **Useless labelling** — review “Node map / drag mids” and similar furniture.
+- [ ] **“Return to link”** — remove it from the bottom entry section.
+- [ ] **`3 N · 0 E`** — clarify or remove the node/edge counter.
+- [ ] **Inspector spacing** — remove the unnecessary newline / extra bottom space.
+- [ ] **Practice “Pair PX”** — replace the meaningless pair value.
+- [x] **Difficulty buttons** — keep their appearance.
+- [ ] **Explore hero tilt** — remove the tilt animation; use a very subtle response when hovering the card or one of its ancestors/descendants.
+- [ ] **Explore panning (future)** — long-term goal: drag/pan through the web like a map, with a spider-web/tree feel. Do not implement yet.
+- [ ] **“Show all [number]” accuracy** — the number is too low for artists with many descendants/ancestors.
+- [ ] **Verbosity / redundant info** — the page is too verbose. Meaningless labels everywhere, redundant and useless info. Examples:
+  - “Training simulation”
+  - Difficulty label under Practice — the difficulty selector is literally right there.
+  - “Operator” box — what do “operator” and “local” mean? What does “best” mean?
+  - “Node map / drag mids” and `2N 0E`
+  - “Telemetry” should just say “Stats”.
+  - “Live” in the telemetry box is unneeded.
+  - Hints and hints remaining are displayed twice — once in the selector, once in the telemetry box.
+  - Mode is displayed twice — once in the selector, once in the telemetry box.
+  - “Practice” is shown twice — once in the selector, once in the “Board / link matrix” box.

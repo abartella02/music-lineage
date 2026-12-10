@@ -446,6 +446,12 @@ export default function Game(props: DailyProps) {
   const hintsLeft = Math.max(0, MAX_HINTS - session.hints);
   const moves = session.board.moves.length;
   const edgeCount = session.board.edges.length;
+  const shortestSolveToday = solved
+    ? setup.shortestSolveToday === null
+      ? moves
+      : Math.min(setup.shortestSolveToday, moves)
+    : setup.shortestSolveToday;
+  const streak = stats?.streak ?? 0;
   const endpointsLabel =
     mode === "practice"
       ? session.board.bucket
@@ -562,19 +568,28 @@ export default function Game(props: DailyProps) {
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-[264px_minmax(0,1fr)] lg:gap-4 xl:grid-cols-[264px_minmax(0,1fr)_288px]">
           {/* Mobile status strip ------------------------------------------------ */}
           <aside className="min-w-0 lg:hidden">
-            <div className="grid grid-cols-4 divide-x divide-smoke border border-smoke bg-coal/55">
+            <div
+              className={`grid ${
+                mode === "daily" ? "grid-cols-4" : "grid-cols-2"
+              } divide-x divide-smoke border border-smoke bg-coal/55`}
+            >
               <Metric
                 label={mode === "daily" ? "Puzzle" : "Pair"}
                 value={mode === "daily" ? `#${session.number ?? "—"}` : "PX"}
                 tone={mode === "daily" ? "text-bone" : "text-cyan"}
               />
               <Metric label="Moves" value={moves} sub={`par ${session.board.par}`} />
-              <Metric label="Hints" value={hintsLeft} sub={`${session.hints} used`} />
-              <Metric
-                label="Status"
-                value={finished ? (solved ? "OK" : "REV") : "LIVE"}
-                tone={finished ? (solved ? "text-acid" : "text-rust") : "text-cyan"}
-              />
+              {mode === "daily" ? (
+                <>
+                  <Metric
+                    label="Shortest"
+                    value={shortestSolveToday ?? "—"}
+                    sub="today"
+                    tone="text-acid"
+                  />
+                  <Metric label="Streak" value={streak} sub="days" tone="text-ember" />
+                </>
+              ) : null}
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               {!finished ? hintActions : null}
@@ -677,13 +692,17 @@ export default function Game(props: DailyProps) {
                     sub={edgeCount === 1 ? "link live" : "links live"}
                     tone="text-cyan"
                   />
-                  <Metric label="Hints left" value={hintsLeft} sub={`${session.hints} used`} />
-                  <Metric
-                    label="State"
-                    value={finished ? (solved ? "CLOSED" : "REVEAL") : "OPEN"}
-                    sub={finished ? "chain locked" : "accepting input"}
-                    tone={finished ? (solved ? "text-acid" : "text-rust") : "text-ember"}
-                  />
+                  {mode === "daily" ? (
+                    <>
+                      <Metric
+                        label="Shortest"
+                        value={shortestSolveToday ?? "—"}
+                        sub="today"
+                        tone="text-acid"
+                      />
+                      <Metric label="Streak" value={streak} sub="days" tone="text-ember" />
+                    </>
+                  ) : null}
                 </dl>
 
                 {mode === "practice" ? (

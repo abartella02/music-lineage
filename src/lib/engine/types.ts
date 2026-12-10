@@ -94,6 +94,8 @@ export type DailySetup = {
   number: number;
   dateLabel: string;
   artistCount: number;
+  /** Fewest moves anyone has used on today's puzzle, or null if unsolved. */
+  shortestSolveToday: number | null;
   board: BoardState;
   /** Server-side player stats; empty for a first visit. */
   stats: Stats;
