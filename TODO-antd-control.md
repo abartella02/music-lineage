@@ -26,10 +26,15 @@ Live: `http://localhost:3002`
 - [x] **Practice “Pair PX”** — replace the meaningless pair value.
   - Mobile now reads **MODE / PRACTICE**; desktop rail reads **PRACTICE** instead of `PRAC`. Approved and committed.
 - [x] **Difficulty buttons** — keep their appearance.
-- [ ] **Explore hero tilt** — remove the tilt animation; use a very subtle response when hovering the card or one of its ancestors/descendants.
+- [x] **Explore hero tilt** — remove the tilt animation; use a very subtle response when hovering the card or one of its ancestors/descendants.
+  - Removed the tilt/glare; the hero now lifts 2px and picks up a cyan border when hovered. Approved and committed.
 - [ ] **Explore panning (future)** — long-term goal: drag/pan through the web like a map, with a spider-web/tree feel. Do not implement yet.
 - [ ] **“Show all [number]” accuracy** — the number is too low for artists with many descendants/ancestors.
 - [ ] **Hints favor one endpoint** — requesting a hint only seems to give hints about the target artist, not the source artist. It should hint whichever endpoint currently has fewer user-attached nodes.
+- [x] **Desktop Hint/Give up sizing** — Hint and Give up should be equal width, about half the New pair button, with a small gap so the pair plus gap fills the same width as New pair.
+  - Implemented with a two-column grid; approved and committed.
+- [ ] **Give up outline** — the “Give up” button needs an outline.
+- [ ] **Composer caret alignment** — the input/search box caret is not vertically centered with the text; it sits a little too far down.
 - [ ] **Verbosity / redundant info** — the page is too verbose. Meaningless labels everywhere, redundant and useless info. Examples:
   - “Training simulation”
   - Difficulty label under Practice — the difficulty selector is literally right there.

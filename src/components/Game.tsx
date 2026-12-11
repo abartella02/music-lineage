@@ -736,7 +736,17 @@ export default function Game(props: DailyProps) {
                 ) : null}
 
                 <div className="flex flex-col gap-1.5 border-t border-smoke p-3">
-                  {!finished ? <div className="flex flex-wrap gap-1.5">{hintActions}</div> : null}
+                  {!finished ? (
+                    <div
+                      className={
+                        confirmGiveUp
+                          ? "flex flex-wrap gap-1.5"
+                          : "grid grid-cols-2 gap-1.5 [&>button]:w-full"
+                      }
+                    >
+                      {hintActions}
+                    </div>
+                  ) : null}
                   {mode === "practice" && !finished ? (
                     <Button
                       size="small"
