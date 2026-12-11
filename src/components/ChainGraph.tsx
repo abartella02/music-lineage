@@ -1001,7 +1001,7 @@ export default function ChainGraph({
             {activeNode ? "sel / linked node" : "idle / select a node"}
           </span>
         </div>
-        <div className="min-h-[82px] px-2.5 py-2">
+        <div className="px-2.5 py-2">
           {activeNode ? (
             <div>
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
