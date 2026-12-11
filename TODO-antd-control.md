@@ -52,4 +52,5 @@ Live: `http://localhost:3002`
   - Removed the Training/Daily eyebrow, the Difficulty labels, the Operator box, the Live tag, the duplicate Hints/Mode rows, and the practice suffix on the board header. Approved and committed.
 - [x] **Inspector transition** — add a transition when switching between the default message (“Add an artist …”) and the artist details that appear when hovering over one of the nodes.
   - Added a 150ms fade + 4px slide with a snappy easing curve; verified on hover. Approved and committed.
-- [ ] **Endpoint labels** — “SRC / ORIGIN” should just say “Origin”; “TGT / DESTINATION” should just say “Destination”.
+- [x] **Endpoint labels** — “SRC / ORIGIN” should just say “Origin”; “TGT / DESTINATION” should just say “Destination”.
+  - Rail now reads Origin and Destination; the SRC/TGT prefixes are gone. Approved and committed.

@@ -120,7 +120,7 @@ function Endpoint({
             start ? "text-ember" : "text-cyan"
           }`}
         >
-          {start ? "SRC / origin" : "TGT / destination"}
+          {start ? "Origin" : "Destination"}
         </span>
         <span className="font-mono text-[8px] text-steel/60">{start ? "A0" : "ZZ"}</span>
       </div>
