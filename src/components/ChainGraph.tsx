@@ -1002,7 +1002,8 @@ export default function ChainGraph({
           </span>
         </div>
         <div className="px-2.5 py-2">
-          {activeNode ? (
+          <div key={activeNode?.id ?? "idle"} className="animate-inspector">
+            {activeNode ? (
             <div>
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                 <p className="font-display text-[17px] uppercase leading-tight tracking-[0.05em] text-bone">
@@ -1069,6 +1070,7 @@ export default function ChainGraph({
               {detailText}
             </p>
           )}
+          </div>
         </div>
       </div>
     </section>

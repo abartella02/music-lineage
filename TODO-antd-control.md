@@ -50,5 +50,6 @@ Live: `http://localhost:3002`
   - Mode is displayed twice — once in the selector, once in the telemetry box.
   - “Practice” is shown twice — once in the selector, once in the “Board / link matrix” box.
   - Removed the Training/Daily eyebrow, the Difficulty labels, the Operator box, the Live tag, the duplicate Hints/Mode rows, and the practice suffix on the board header. Approved and committed.
-- [ ] **Inspector transition** — add a transition when switching between the default message (“Add an artist …”) and the artist details that appear when hovering over one of the nodes.
+- [x] **Inspector transition** — add a transition when switching between the default message (“Add an artist …”) and the artist details that appear when hovering over one of the nodes.
+  - Added a 150ms fade + 4px slide with a snappy easing curve; verified on hover. Approved and committed.
 - [ ] **Endpoint labels** — “SRC / ORIGIN” should just say “Origin”; “TGT / DESTINATION” should just say “Destination”.
