@@ -17,9 +17,11 @@ Live: `http://localhost:3002`
 - [x] **Font** — keep it.
 - [x] **Useless labelling** — remove “Node map / drag mids” and similar furniture.
   - Removed the whole strip above the canvas, including the `N · E` counter. Approved and committed.
-- [ ] **“Return to link”** — remove it from the bottom entry section. *(in progress)*
-- [ ] **`3 N · 0 E`** — clarify or remove the node/edge counter.
-- [ ] **Inspector spacing** — remove the unnecessary newline / extra bottom space.
+- [x] **“Return to link”** — remove it from the bottom entry section.
+  - Removed; only the input/query label remains. Approved and committed.
+- [x] **`3 N · 0 E`** — clarify or remove the node/edge counter.
+  - Removed along with the node-map strip in item 6. Moot.
+- [ ] **Inspector spacing** — remove the unnecessary newline / extra bottom space. *(in progress)*
 - [ ] **Practice “Pair PX”** — replace the meaningless pair value.
 - [x] **Difficulty buttons** — keep their appearance.
 - [ ] **Explore hero tilt** — remove the tilt animation; use a very subtle response when hovering the card or one of its ancestors/descendants.

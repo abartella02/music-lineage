@@ -929,7 +929,6 @@ export default function Game(props: DailyProps) {
                   <form onSubmit={onSubmit}>
                     <div className="mb-1.5 flex items-center justify-between font-mono text-[8px] uppercase tracking-[0.2em] text-steel/60">
                       <span className="text-cyan/70">Input / artist query</span>
-                      <span className="hidden sm:inline">return to link</span>
                     </div>
                     <div className="flex items-stretch gap-2">
                       <Input
