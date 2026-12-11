@@ -574,8 +574,8 @@ export default function Game(props: DailyProps) {
               } divide-x divide-smoke border border-smoke bg-coal/55`}
             >
               <Metric
-                label={mode === "daily" ? "Puzzle" : "Pair"}
-                value={mode === "daily" ? `#${session.number ?? "—"}` : "PX"}
+                label={mode === "daily" ? "Puzzle" : "Mode"}
+                value={mode === "daily" ? `#${session.number ?? "—"}` : "PRACTICE"}
                 tone={mode === "daily" ? "text-bone" : "text-cyan"}
               />
               <Metric label="Moves" value={moves} sub={`par ${session.board.par}`} />
@@ -666,7 +666,7 @@ export default function Game(props: DailyProps) {
                         {mode === "daily" ? "Daily assignment" : "Training simulation"}
                       </p>
                       <p className="metric mt-1 font-mono text-3xl leading-none text-bone">
-                        {mode === "daily" ? `#${session.number ?? "—"}` : "PRAC"}
+                        {mode === "daily" ? `#${session.number ?? "—"}` : "PRACTICE"}
                       </p>
                     </div>
                     <span

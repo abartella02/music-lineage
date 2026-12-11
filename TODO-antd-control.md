@@ -21,12 +21,15 @@ Live: `http://localhost:3002`
   - Removed; only the input/query label remains. Approved and committed.
 - [x] **`3 N · 0 E`** — clarify or remove the node/edge counter.
   - Removed along with the node-map strip in item 6. Moot.
-- [ ] **Inspector spacing** — remove the unnecessary newline / extra bottom space. *(in progress)*
-- [ ] **Practice “Pair PX”** — replace the meaningless pair value.
+- [x] **Inspector spacing** — remove the unnecessary newline / extra bottom space.
+  - Removed the minimum height; the panel now sizes to its content. Approved and committed.
+- [x] **Practice “Pair PX”** — replace the meaningless pair value.
+  - Mobile now reads **MODE / PRACTICE**; desktop rail reads **PRACTICE** instead of `PRAC`. Approved and committed.
 - [x] **Difficulty buttons** — keep their appearance.
 - [ ] **Explore hero tilt** — remove the tilt animation; use a very subtle response when hovering the card or one of its ancestors/descendants.
 - [ ] **Explore panning (future)** — long-term goal: drag/pan through the web like a map, with a spider-web/tree feel. Do not implement yet.
 - [ ] **“Show all [number]” accuracy** — the number is too low for artists with many descendants/ancestors.
+- [ ] **Hints favor one endpoint** — requesting a hint only seems to give hints about the target artist, not the source artist. It should hint whichever endpoint currently has fewer user-attached nodes.
 - [ ] **Verbosity / redundant info** — the page is too verbose. Meaningless labels everywhere, redundant and useless info. Examples:
   - “Training simulation”
   - Difficulty label under Practice — the difficulty selector is literally right there.
