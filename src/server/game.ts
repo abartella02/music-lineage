@@ -269,7 +269,12 @@ export async function requestHint(input: unknown): Promise<HintResult> {
   if (boardError) return { status: "invalid", message: boardError };
 
   const boardIds = [request.startId, ...request.boardIds, request.targetId];
-  const artist = index.hintForBoard(boardIds, request.targetId, request.excludeArtistIds);
+  const artist = index.hintForBoard(
+    boardIds,
+    request.startId,
+    request.targetId,
+    request.excludeArtistIds,
+  );
   if (!artist || boardIds.includes(artist.id)) return { status: "none" };
 
   return { status: "hint", artist };

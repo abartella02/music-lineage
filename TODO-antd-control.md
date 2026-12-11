@@ -31,7 +31,8 @@ Live: `http://localhost:3002`
 - [ ] **Explore panning (future)** — long-term goal: drag/pan through the web like a map, with a spider-web/tree feel. Do not implement yet.
 - [x] **“Show all [number]” accuracy** — the number is too low for artists with many descendants/ancestors.
   - Explore now carries true ancestor/descendant totals; the section headers and Show all buttons use 59/667 for The Beatles instead of the capped preview. Approved and committed.
-- [ ] **Hints favor one endpoint** — requesting a hint only seems to give hints about the target artist, not the source artist. It should hint whichever endpoint currently has fewer user-attached nodes.
+- [x] **Hints favor one endpoint** — requesting a hint only seems to give hints about the target artist, not the source artist. It should hint whichever endpoint currently has fewer user-attached nodes.
+  - Counts the board component attached to each endpoint and extends the smaller side; verified start-side then target-side hints. Approved and committed.
 - [x] **Desktop Hint/Give up sizing** — Hint and Give up should be equal width, about half the New pair button, with a small gap so the pair plus gap fills the same width as New pair.
   - Implemented with a two-column grid; approved and committed.
 - [x] **Give up outline** — the “Give up” button needs an outline.
@@ -50,3 +51,4 @@ Live: `http://localhost:3002`
   - “Practice” is shown twice — once in the selector, once in the “Board / link matrix” box.
   - Removed the Training/Daily eyebrow, the Difficulty labels, the Operator box, the Live tag, the duplicate Hints/Mode rows, and the practice suffix on the board header. Approved and committed.
 - [ ] **Inspector transition** — add a transition when switching between the default message (“Add an artist …”) and the artist details that appear when hovering over one of the nodes.
+- [ ] **Endpoint labels** — “SRC / ORIGIN” should just say “Origin”; “TGT / DESTINATION” should just say “Destination”.

@@ -62,7 +62,12 @@ export type GraphIndex = {
   findPathOnBoard(boardIds: string[], start: string, target: string): string[] | null;
   /** Shortest path through the whole graph. */
   shortestPath(start: string, target: string): string[] | null;
-  hintForBoard(boardIds: string[], target: string, excludeIds?: string[]): Artist | null;
+  hintForBoard(
+    boardIds: string[],
+    start: string,
+    target: string,
+    excludeIds?: string[],
+  ): Artist | null;
   puzzleNumberFor(date?: Date): number;
   dailyPuzzle(date?: Date): DailyPuzzle;
   practicePuzzle(
@@ -258,20 +263,20 @@ export function createGraphIndex(
   }
 
   /**
-   * Returns the next artist to add, based on the closest artist already on the
-   * board. The suggestion always sits on a real path toward the target.
+   * Suggests a next artist on the side of the board that currently has fewer
+   * user-placed nodes, extending that side toward the opposite endpoint.
    *
-   * Hints that have been handed out but not used are passed in `excludeIds`,
-   * so pressing hint again offers a different artist rather than repeating one.
-   * Candidates closer to the target win, then more famous names.
+   * `root` is the endpoint we are moving toward. The BFS runs across the whole
+   * influence graph, but the placed candidates are restricted to the chosen
+   * side's board component.
    */
-  function hintForBoard(
+  function hintToward(
+    root: string,
     boardIds: string[],
-    target: string,
-    excludeIds: string[] = [],
+    excluded: Set<string>,
   ): Artist | null {
-    const distance = new Map<string, number>([[target, 0]]);
-    const queue = [target];
+    const distance = new Map<string, number>([[root, 0]]);
+    const queue = [root];
     while (queue.length) {
       const current = queue.shift() as string;
       for (const next of adjacency.get(current) ?? []) {
@@ -282,9 +287,8 @@ export function createGraphIndex(
       }
     }
 
-    const excluded = new Set([...excludeIds, ...boardIds]);
     const placed = boardIds
-      .filter((id) => id !== target && distance.has(id))
+      .filter((id) => id !== root && distance.has(id))
       .sort((a, b) => (distance.get(a) ?? 0) - (distance.get(b) ?? 0));
 
     for (const id of placed) {
@@ -293,7 +297,7 @@ export function createGraphIndex(
       const candidates = [...(adjacency.get(id) ?? [])]
         .filter(
           (next) =>
-            next !== target &&
+            next !== root &&
             !excluded.has(next) &&
             (distance.get(next) ?? Infinity) <= d,
         )
@@ -306,6 +310,54 @@ export function createGraphIndex(
       if (candidates.length) return artistById.get(candidates[0]) ?? null;
     }
     return null;
+  }
+
+  /** Board nodes reachable from an endpoint using only edges on the board. */
+  function boardComponent(source: string, boardSet: Set<string>): Set<string> {
+    const seen = new Set([source]);
+    const queue = [source];
+    while (queue.length) {
+      const current = queue.shift() as string;
+      for (const next of adjacency.get(current) ?? []) {
+        if (boardSet.has(next) && !seen.has(next)) {
+          seen.add(next);
+          queue.push(next);
+        }
+      }
+    }
+    return seen;
+  }
+
+  function hintForBoard(
+    boardIds: string[],
+    start: string,
+    target: string,
+    excludeIds: string[] = [],
+  ): Artist | null {
+    const boardSet = new Set(boardIds);
+    const excluded = new Set([...excludeIds, ...boardIds]);
+    const startComponent = boardComponent(start, boardSet);
+    const targetComponent = boardComponent(target, boardSet);
+
+    // The ends already meet; the puzzle is solved and needs no hint.
+    if (startComponent.has(target)) return null;
+
+    const startCount = [...startComponent].filter(
+      (id) => id !== start && id !== target,
+    ).length;
+    const targetCount = [...targetComponent].filter(
+      (id) => id !== target && id !== start,
+    ).length;
+
+    const preferStart = startCount <= targetCount;
+    const primary = preferStart
+      ? hintToward(target, [...startComponent], excluded)
+      : hintToward(start, [...targetComponent], excluded);
+    if (primary) return primary;
+
+    return preferStart
+      ? hintToward(start, [...targetComponent], excluded)
+      : hintToward(target, [...startComponent], excluded);
   }
 
   function puzzleNumberFor(date: Date = new Date()): number {
