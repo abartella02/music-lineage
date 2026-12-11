@@ -452,12 +452,6 @@ export default function Game(props: DailyProps) {
       : Math.min(setup.shortestSolveToday, moves)
     : setup.shortestSolveToday;
   const streak = stats?.streak ?? 0;
-  const endpointsLabel =
-    mode === "practice"
-      ? session.board.bucket
-        ? PRACTICE_BUCKET_LABELS[session.board.bucket]
-        : "Practice"
-      : `Daily #${session.number ?? "—"}`;
 
   const hintActions = (
     <>
@@ -627,9 +621,6 @@ export default function Game(props: DailyProps) {
             </div>
             {mode === "practice" ? (
               <div className="mt-2 flex flex-wrap items-center gap-1">
-                <span className="mr-1 font-mono text-[8px] uppercase tracking-[0.18em] text-steel/70">
-                  Difficulty
-                </span>
                 {PRACTICE_BUCKET_IDS.map((id) => {
                   const tone = BUCKET_TONES[id];
                   const active = bucket === id;
@@ -661,10 +652,7 @@ export default function Game(props: DailyProps) {
                 <div className="scanline border-b border-smoke px-3 py-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-mono text-[8px] uppercase tracking-[0.26em] text-cyan/80">
-                        {mode === "daily" ? "Daily assignment" : "Training simulation"}
-                      </p>
-                      <p className="metric mt-1 font-mono text-3xl leading-none text-bone">
+                      <p className="metric font-mono text-3xl leading-none text-bone">
                         {mode === "daily" ? `#${session.number ?? "—"}` : "PRACTICE"}
                       </p>
                     </div>
@@ -678,9 +666,11 @@ export default function Game(props: DailyProps) {
                       }`}
                     />
                   </div>
-                  <p className="mt-2 truncate font-mono text-[8px] uppercase tracking-[0.16em] text-steel/80">
-                    {mode === "daily" ? setup.dateLabel : endpointsLabel}
-                  </p>
+                  {mode === "daily" ? (
+                    <p className="mt-2 truncate font-mono text-[8px] uppercase tracking-[0.16em] text-steel/80">
+                      {setup.dateLabel}
+                    </p>
+                  ) : null}
                 </div>
 
                 <dl className="grid grid-cols-2 divide-x divide-y divide-smoke">
@@ -706,10 +696,7 @@ export default function Game(props: DailyProps) {
 
                 {mode === "practice" ? (
                   <div className="border-t border-smoke px-3 py-3">
-                    <p className="font-mono text-[8px] uppercase tracking-[0.22em] text-steel/80">
-                      Difficulty
-                    </p>
-                    <div className="mt-2 grid grid-cols-2 gap-1.5">
+                    <div className="grid grid-cols-2 gap-1.5">
                       {PRACTICE_BUCKET_IDS.map((id) => {
                         const tone = BUCKET_TONES[id];
                         const active = bucket === id;
@@ -782,38 +769,6 @@ export default function Game(props: DailyProps) {
                   ) : null}
                 </div>
               </section>
-
-              <section className="border border-smoke bg-coal/40">
-                <PanelHeader right={mode === "daily" ? "player" : "local"}>
-                  Operator
-                </PanelHeader>
-                <div className="grid grid-cols-3 divide-x divide-smoke">
-                  <div className="px-2 py-2.5 text-center">
-                    <p className="metric font-mono text-lg leading-none text-ember">
-                      {stats?.streak ?? "—"}
-                    </p>
-                    <p className="mt-1 font-mono text-[7px] uppercase tracking-[0.16em] text-steel/70">
-                      streak
-                    </p>
-                  </div>
-                  <div className="px-2 py-2.5 text-center">
-                    <p className="metric font-mono text-lg leading-none text-bone">
-                      {stats?.solved ?? "—"}
-                    </p>
-                    <p className="mt-1 font-mono text-[7px] uppercase tracking-[0.16em] text-steel/70">
-                      solved
-                    </p>
-                  </div>
-                  <div className="px-2 py-2.5 text-center">
-                    <p className="metric font-mono text-lg leading-none text-parchment">
-                      {stats?.maxStreak ?? "—"}
-                    </p>
-                    <p className="mt-1 font-mono text-[7px] uppercase tracking-[0.16em] text-steel/70">
-                      best
-                    </p>
-                  </div>
-                </div>
-              </section>
             </div>
           </aside>
 
@@ -828,10 +783,7 @@ export default function Game(props: DailyProps) {
                     }`}
                   />
                   <span className="font-mono text-[9px] uppercase tracking-[0.24em] text-parchment/70">
-                    Board / link matrix
-                  </span>
-                  <span className="hidden font-mono text-[8px] uppercase tracking-[0.14em] text-steel/50 sm:inline">
-                    {mode === "daily" ? `#${session.number ?? "—"}` : "practice"}
+                    Board
                   </span>
                 </div>
                 <div className="flex items-center gap-2 font-mono text-[8px] uppercase tracking-[0.14em]">
@@ -1048,31 +1000,11 @@ export default function Game(props: DailyProps) {
               </section>
 
               <section className="border border-smoke bg-coal/40">
-                <PanelHeader right="live">Telemetry</PanelHeader>
-                <dl className="grid grid-cols-2 divide-x divide-y divide-smoke">
+                <PanelHeader>Stats</PanelHeader>
+                <dl className="grid grid-cols-2 divide-x divide-smoke">
                   <Metric label="Moves / par" value={`${moves}/${session.board.par}`} />
                   <Metric label="Board edges" value={edgeCount} tone="text-cyan" />
-                  <Metric
-                    label="Hints used"
-                    value={session.hints}
-                    sub={`${hintsLeft} remaining`}
-                  />
-                  <Metric
-                    label="Best streak"
-                    value={stats?.maxStreak ?? "—"}
-                    tone="text-ember"
-                  />
                 </dl>
-                <div className="border-t border-smoke px-3 py-2.5">
-                  <p className="font-mono text-[8px] uppercase tracking-[0.22em] text-steel/70">
-                    Mode
-                  </p>
-                  <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.1em] text-parchment/80">
-                    {mode === "daily"
-                      ? `Daily · ${setup.dateLabel}`
-                      : `Practice · ${endpointsLabel}`}
-                  </p>
-                </div>
               </section>
 
               <section className="border border-smoke bg-coal/40">

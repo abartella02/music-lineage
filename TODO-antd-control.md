@@ -38,7 +38,7 @@ Live: `http://localhost:3002`
   - Switched to the default outlined button; it matches Hint at 116px and the same border. Approved and committed.
 - [x] **Composer caret alignment** — the input/search box caret is not vertically centered with the text; it sits a little too far down.
   - Moved type/line-height onto the inner AntD input; both the game composer and explore search now use the mono line box and a cyan caret. Approved and committed.
-- [ ] **Verbosity / redundant info** — the page is too verbose. Meaningless labels everywhere, redundant and useless info. Examples:
+- [x] **Verbosity / redundant info** — the page is too verbose. Meaningless labels everywhere, redundant and useless info. Examples:
   - “Training simulation”
   - Difficulty label under Practice — the difficulty selector is literally right there.
   - “Operator” box — what do “operator” and “local” mean? What does “best” mean?
@@ -48,4 +48,5 @@ Live: `http://localhost:3002`
   - Hints and hints remaining are displayed twice — once in the selector, once in the telemetry box.
   - Mode is displayed twice — once in the selector, once in the telemetry box.
   - “Practice” is shown twice — once in the selector, once in the “Board / link matrix” box.
+  - Removed the Training/Daily eyebrow, the Difficulty labels, the Operator box, the Live tag, the duplicate Hints/Mode rows, and the practice suffix on the board header. Approved and committed.
 - [ ] **Inspector transition** — add a transition when switching between the default message (“Add an artist …”) and the artist details that appear when hovering over one of the nodes.
