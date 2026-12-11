@@ -956,7 +956,18 @@ export default function Game(props: DailyProps) {
                         readOnly={pending}
                         size="large"
                         prefix={<span className="font-mono text-cyan">›</span>}
-                        className="!h-11 !border-smoke !bg-night/80 !font-mono !text-sm !tracking-[0.04em]"
+                        className="!h-11 !border-smoke !bg-night/80"
+                        styles={{
+                          input: {
+                            fontFamily:
+                              'var(--font-mono), "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace',
+                            fontSize: 14,
+                            lineHeight: "24px",
+                            letterSpacing: "0.04em",
+                            color: "#f2ead8",
+                            caretColor: "#38d6d0",
+                          },
+                        }}
                       />
                       <Button
                         type="primary"

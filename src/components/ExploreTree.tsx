@@ -224,7 +224,19 @@ function ExploreSearch({
           autoComplete="off"
           spellCheck={false}
           prefix={<span className="font-mono text-cyan">›</span>}
-          className="!h-8 !border-smoke !bg-night/80 !font-mono !text-[10px] !uppercase !tracking-[0.1em]"
+          className="!h-8 !border-smoke !bg-night/80"
+          styles={{
+            input: {
+              fontFamily:
+                'var(--font-mono), "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace',
+              fontSize: 10,
+              lineHeight: "20px",
+              letterSpacing: "0.1em",
+              textTransform: "uppercase",
+              color: "#f2ead8",
+              caretColor: "#38d6d0",
+            },
+          }}
         />
         <Button
           type="primary"
