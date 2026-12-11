@@ -6,7 +6,6 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type {
   FormEvent,
   PointerEvent as ReactPointerEvent,
-  ReactNode,
 } from "react";
 import { Alert, Breadcrumb, Button, Card, Input, Layout, List, Space, Tag } from "antd";
 import type { InputRef } from "antd";
@@ -114,82 +113,6 @@ const BUCKET_BADGE: Record<PracticeBucket, string> = {
   underground: "!border-orange-400/50 !bg-orange-400/10 !text-orange-300",
   impossible: "!border-red-400/50 !bg-red-400/10 !text-red-400",
 };
-
-/**
- * Console-style tilt: the card leans toward the pointer, lifts slightly, and
- * carries a soft glare where the cursor is. Touch and reduced-motion users get
- * the plain card.
- */
-function TiltCard({
-  children,
-  className = "",
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [enabled, setEnabled] = useState(true);
-  const [transform, setTransform] = useState(
-    "perspective(900px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)",
-  );
-  const [glare, setGlare] = useState({ x: 50, y: 50, opacity: 0 });
-  const [hovering, setHovering] = useState(false);
-
-  useEffect(() => {
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setEnabled(!media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
-
-  const handleMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!enabled || event.pointerType !== "mouse") return;
-    const element = ref.current;
-    if (!element) return;
-    const rect = element.getBoundingClientRect();
-    const px = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-    const py = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
-    const max = 12;
-    setTransform(
-      `perspective(900px) rotateX(${((0.5 - py) * max).toFixed(2)}deg) ` +
-        `rotateY(${((px - 0.5) * max).toFixed(2)}deg) scale3d(1.03, 1.03, 1.03)`,
-    );
-    setGlare({ x: px * 100, y: py * 100, opacity: 1 });
-    setHovering(true);
-  };
-
-  const reset = () => {
-    setTransform("perspective(900px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)");
-    setGlare((current) => ({ ...current, opacity: 0 }));
-    setHovering(false);
-  };
-
-  return (
-    <div
-      ref={ref}
-      onPointerMove={handleMove}
-      onPointerLeave={reset}
-      onPointerOut={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) reset();
-      }}
-      className={`relative will-change-transform ${
-        hovering ? "transition-none" : "transition-transform duration-300 ease-out"
-      } ${className}`}
-      style={{ transform }}
-    >
-      {children}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 rounded-[inherit] transition-opacity duration-200"
-        style={{
-          background: `radial-gradient(220px circle at ${glare.x}% ${glare.y}%, rgba(255,255,255,0.16), transparent 62%)`,
-          opacity: glare.opacity,
-        }}
-      />
-    </div>
-  );
-}
 
 function useStageSize(ref: React.RefObject<HTMLDivElement | null>) {
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -690,7 +613,16 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                 key={focus.id}
                 className="animate-rise pointer-events-auto w-[280px] sm:w-[340px]"
               >
-                <TiltCard className="rounded-none border border-smoke bg-coal shadow-card">
+                <div
+                  className={`relative transition-transform duration-300 ease-out hover:-translate-y-0.5 ${
+                    hovered ? "-translate-y-0.5" : ""
+                  }`}
+                >
+                  <div
+                    className={`border bg-coal shadow-card transition-colors ${
+                      hovered ? "border-cyan/40" : "border-smoke"
+                    }`}
+                  >
                   <Card
                     className="!rounded-none !border-0 !bg-transparent"
                     styles={{ body: { padding: 0 } }}
@@ -729,7 +661,8 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                       </Pill>
                     </div>
                   </Card>
-                </TiltCard>
+                  </div>
+                </div>
               </div>
             </div>
 
