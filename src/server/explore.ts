@@ -142,11 +142,18 @@ export async function getExploreView(artistId?: string): Promise<ExploreView> {
   const focus = requested ?? fallback;
 
   const branches = collectBranches(focus.id, index, adjacency);
+  const ancestorTotal = branches.reduce(
+    (total, branch) => total + (branch.relation === "influencedBy" ? 1 : 0),
+    0,
+  );
+  const descendantTotal = branches.length - ancestorTotal;
 
   const view: ExploreView = {
     focus: toCard(focus, adjacency),
     branches: branches.slice(0, MAX_BRANCHES),
     branchTotal: branches.length,
+    ancestorTotal,
+    descendantTotal,
   };
   if (artistId && !requested) view.missingArtistId = artistId;
   return view;

@@ -31,6 +31,9 @@ export type ExploreView = {
   branches: ExploreBranch[];
   /** Neighbours that exist, before the display cap. */
   branchTotal: number;
+  /** Full ancestor/descendant counts, before the display cap. */
+  ancestorTotal: number;
+  descendantTotal: number;
   /** True when the URL asked for an artist that is not in the published graph. */
   missingArtistId?: string;
 };

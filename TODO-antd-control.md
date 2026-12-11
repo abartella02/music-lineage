@@ -29,7 +29,8 @@ Live: `http://localhost:3002`
 - [x] **Explore hero tilt** — remove the tilt animation; use a very subtle response when hovering the card or one of its ancestors/descendants.
   - Removed the tilt/glare; the hero now lifts 2px and picks up a cyan border when hovered. Approved and committed.
 - [ ] **Explore panning (future)** — long-term goal: drag/pan through the web like a map, with a spider-web/tree feel. Do not implement yet.
-- [ ] **“Show all [number]” accuracy** — the number is too low for artists with many descendants/ancestors.
+- [x] **“Show all [number]” accuracy** — the number is too low for artists with many descendants/ancestors.
+  - Explore now carries true ancestor/descendant totals; the section headers and Show all buttons use 59/667 for The Beatles instead of the capped preview. Approved and committed.
 - [ ] **Hints favor one endpoint** — requesting a hint only seems to give hints about the target artist, not the source artist. It should hint whichever endpoint currently has fewer user-attached nodes.
 - [x] **Desktop Hint/Give up sizing** — Hint and Give up should be equal width, about half the New pair button, with a small gap so the pair plus gap fills the same width as New pair.
   - Implemented with a two-column grid; approved and committed.

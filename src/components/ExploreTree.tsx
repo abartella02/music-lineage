@@ -380,6 +380,8 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
     () => source.filter((branch) => branch.relation === "influenced"),
     [source],
   );
+  const parentTotal = allBranches ? parents.length : view.ancestorTotal;
+  const childTotal = allBranches ? children.length : view.descendantTotal;
   const perSide = size.w > 0 && size.w < 820 ? 6 : NODES_PER_SIDE;
   const leftNodes = useMemo(
     () => placeNodes(parents, "left", size, perSide),
@@ -788,18 +790,22 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
               All branches
             </h2>
             <span className="font-mono text-[8px] uppercase tracking-[0.14em] text-steel/50">
-              {source.length} {source.length === 1 ? "branch" : "branches"}
-              {allBranches ? "" : view.branchTotal > source.length ? ` · ${view.branchTotal} total` : ""}
+              {view.branchTotal} {view.branchTotal === 1 ? "branch" : "branches"}
             </span>
           </div>
           <div className="space-y-4">
             {[
-              { key: "ancestors" as const, label: "Ancestors", list: parents },
-              { key: "descendants" as const, label: "Descendants", list: children },
-            ].map(({ key, label, list }) => {
+              { key: "ancestors" as const, label: "Ancestors", list: parents, total: parentTotal },
+              {
+                key: "descendants" as const,
+                label: "Descendants",
+                list: children,
+                total: childTotal,
+              },
+            ].map(({ key, label, list, total }) => {
               const open = openSections[key];
               const visible = open ? list : list.slice(0, LIST_PREVIEW);
-              return list.length ? (
+              return total ? (
                 <div key={key}>
                   <p className="mb-1.5 flex items-center gap-2 font-mono text-[8px] uppercase tracking-[0.2em] text-steel/60">
                     <span
@@ -807,7 +813,7 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                         key === "ancestors" ? "bg-ember" : "bg-cyan"
                       }`}
                     />
-                    {label} <span className="text-steel/40">· {list.length}</span>
+                    {label} <span className="text-steel/40">· {total}</span>
                   </p>
                   <List
                     dataSource={visible}
@@ -846,7 +852,7 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                       </List.Item>
                     )}
                   />
-                  {list.length > LIST_PREVIEW ? (
+                  {total > LIST_PREVIEW ? (
                     <Button
                       size="small"
                       type="text"
@@ -858,7 +864,7 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                         ? "Show less"
                         : loadingAll
                           ? "Loading…"
-                          : `Show all ${list.length}`}
+                          : `Show all ${total}`}
                     </Button>
                   ) : null}
                 </div>
