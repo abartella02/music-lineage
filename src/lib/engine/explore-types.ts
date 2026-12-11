@@ -26,6 +26,16 @@ export type ExploreBranch = {
   relation: "influencedBy" | "influenced";
 };
 
+/** A bounded map neighbourhood: the focus plus a paged ring of neighbours. */
+export type ExploreNeighborhood = {
+  focus: ExploreCard;
+  ancestors: ExploreBranch[];
+  descendants: ExploreBranch[];
+  ancestorTotal: number;
+  descendantTotal: number;
+  missingArtistId?: string;
+};
+
 export type ExploreView = {
   focus: ExploreCard;
   branches: ExploreBranch[];

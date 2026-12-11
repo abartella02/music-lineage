@@ -7,9 +7,13 @@ import {
   revealSolution,
   submitGuess,
 } from "@/server/game";
-import { getExploreBranches, resolveArtistQuery } from "@/server/explore";
+import { getExploreBranches, getExploreNeighborhood, resolveArtistQuery } from "@/server/explore";
 import { currentPlayerStats, readPlayerId, touchPlayer } from "@/server/players";
-import type { ArtistLookup, ExploreBranch } from "@/lib/engine/explore-types";
+import type {
+  ArtistLookup,
+  ExploreBranch,
+  ExploreNeighborhood,
+} from "@/lib/engine/explore-types";
 import type {
   BoardRequest,
   BoardState,
@@ -69,4 +73,11 @@ export async function resolveArtistAction(query: string): Promise<ArtistLookup> 
 
 export async function exploreBranchesAction(artistId: string): Promise<ExploreBranch[]> {
   return getExploreBranches(artistId);
+}
+
+export async function exploreNeighborhoodAction(
+  artistId: string,
+  limits?: { ancestorLimit?: number; descendantLimit?: number },
+): Promise<ExploreNeighborhood> {
+  return getExploreNeighborhood(artistId, limits);
 }

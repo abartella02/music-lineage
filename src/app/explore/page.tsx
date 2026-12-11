@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import ExploreTree from "@/components/ExploreTree";
-import { getExploreView } from "@/server/explore";
+import ExploreMap from "@/components/ExploreMap";
+import { getExploreNeighborhood } from "@/server/explore";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Lineage — explore the tree",
-  description: "Follow the influence graph one artist at a time, from ancestors to descendants.",
+  title: "Lineage — explore the map",
+  description: "Pan through the influence web, from ancestors to descendants.",
 };
 
 export default async function ExplorePage({
@@ -16,6 +16,9 @@ export default async function ExplorePage({
 }) {
   const params = await searchParams;
   const requested = Array.isArray(params.artist) ? params.artist[0] : params.artist;
-  const view = await getExploreView(requested);
-  return <ExploreTree view={view} />;
+  const neighborhood = await getExploreNeighborhood(requested, {
+    ancestorLimit: 8,
+    descendantLimit: 8,
+  });
+  return <ExploreMap key={neighborhood.focus.id} initial={neighborhood} />;
 }

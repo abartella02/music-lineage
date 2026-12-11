@@ -13,6 +13,7 @@ import type {
   ArtistLookup,
   ExploreBranch,
   ExploreCard,
+  ExploreNeighborhood,
   ExploreView,
 } from "@/lib/engine/explore-types";
 
@@ -21,7 +22,7 @@ import type {
  * artist, the branches around it, and nothing else.
  */
 
-export type { ExploreBranch, ExploreCard, ExploreView };
+export type { ExploreBranch, ExploreCard, ExploreNeighborhood, ExploreView };
 
 const DEFAULT_FOCUS = "the-beatles";
 const MAX_BRANCHES = 30;
@@ -123,6 +124,91 @@ export async function getExploreBranches(artistId: string): Promise<ExploreBranc
   const focus = index.getArtist(artistId);
   if (!focus) return [];
   return collectBranches(focus.id, index, cached.adjacency);
+}
+
+/** Rank an artist's neighbours the same way the old Explore view did. */
+function sortNeighborIds(
+  ids: string[],
+  index: Awaited<ReturnType<typeof loadGraphIndex>>,
+  adjacency: Adjacency,
+): string[] {
+  return [...new Set(ids)].sort((a, b) => {
+    const artistA = index.getArtist(a);
+    const artistB = index.getArtist(b);
+    const fame = (artistB?.fame ?? 0) - (artistA?.fame ?? 0);
+    if (fame !== 0) return fame;
+    const degree = (adjacency.degree.get(b) ?? 0) - (adjacency.degree.get(a) ?? 0);
+    if (degree !== 0) return degree;
+    return (artistA?.name ?? a).localeCompare(artistB?.name ?? b);
+  });
+}
+
+/**
+ * One bounded map neighbourhood. Counts cover the full neighbour sets, while
+ * only the requested number of cards are built for each side.
+ */
+export async function getExploreNeighborhood(
+  artistId?: string,
+  limits: { ancestorLimit?: number; descendantLimit?: number } = {},
+): Promise<ExploreNeighborhood> {
+  const data = await loadGraph();
+  const index = await loadGraphIndex();
+  if (!cached || cached.data !== data) {
+    cached = { data, adjacency: buildAdjacency(data) };
+  }
+  const adjacency = cached.adjacency;
+
+  const requested = artistId ? index.getArtist(artistId) : undefined;
+  const fallback =
+    index.getArtist(DEFAULT_FOCUS) ??
+    data.artists.reduce((best, artist) =>
+      (artist.fame ?? 0) > (best.fame ?? 0) ? artist : best,
+    );
+  const focus = requested ?? fallback;
+
+  const seen = new Set<string>([focus.id]);
+  const ancestorIds = sortNeighborIds(
+    adjacency.influencedBy.get(focus.id) ?? [],
+    index,
+    adjacency,
+  ).filter((id) => {
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+  const descendantIds = sortNeighborIds(
+    adjacency.influenced.get(focus.id) ?? [],
+    index,
+    adjacency,
+  ).filter((id) => {
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+
+  const ancestorLimit = limits.ancestorLimit ?? 8;
+  const descendantLimit = limits.descendantLimit ?? 8;
+  const toBranches = (
+    ids: string[],
+    relation: ExploreBranch["relation"],
+    limit: number,
+  ): ExploreBranch[] =>
+    ids
+      .slice(0, limit)
+      .map((id) => {
+        const artist = index.getArtist(id);
+        return artist ? { card: toCard(artist, adjacency), relation } : null;
+      })
+      .filter((branch): branch is ExploreBranch => branch !== null);
+
+  return {
+    focus: toCard(focus, adjacency),
+    ancestors: toBranches(ancestorIds, "influencedBy", ancestorLimit),
+    descendants: toBranches(descendantIds, "influenced", descendantLimit),
+    ancestorTotal: ancestorIds.length,
+    descendantTotal: descendantIds.length,
+    ...(artistId && !requested ? { missingArtistId: artistId } : {}),
+  };
 }
 
 export async function getExploreView(artistId?: string): Promise<ExploreView> {

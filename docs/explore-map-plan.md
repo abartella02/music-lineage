@@ -13,8 +13,7 @@ Last updated: 2026-12-11
 - The focus card is **part of the world** and pans with everything else. The map is made of
   many artist cards; the artist currently being centred gets the focused treatment, and
   earlier focus cards remain in the world.
-- Layout approach is still open; the recommendation is a deterministic radial/tree
-  placement plus a one-shot collision pass (see §6).
+- Layout: **deterministic radial/tree slots + one-shot collision pass** (confirmed).
 
 ## 1. Goal
 
@@ -47,6 +46,18 @@ legible, and never try to render the full 5,000-artist graph at once.
   - `ExploreCard`, `ExploreBranch`, `ExploreView`.
 - The graph has ~5,000 artists and ~48,000 published edges. Some artists have hundreds of
   neighbours, so all-at-once rendering is not an option.
+
+### MVP shell landed
+
+- `src/components/ExploreMap.tsx` replaces `ExploreTree` on `/explore`.
+- `getExploreNeighborhood()` returns the focus, 8 ancestors, 8 descendants and the full
+  per-side totals; `exploreNeighborhoodAction()` powers focus changes.
+- The shell has world-space pan and wheel zoom, click-to-focus, a persistent world with
+  multiple visited/focus cards, a breadcrumb trail, a details drawer, search and
+  FloatButton zoom/recenter controls.
+- Node dragging is gone; dragging the map always pans.
+- Deliberately still open: pinch zoom, viewport culling/pruning, camera state in the URL,
+  full/paged branch lists in the drawer, search suggestions, and the mobile bottom sheet.
 
 ## 3. Product principles
 
@@ -281,7 +292,7 @@ Resolved:
 - Node dragging: **removed**; dragging pans the map.
 - Density: **8 cards per side**, then “load more”.
 - Focus cards: **world objects**; multiple focus cards coexist and pan with the graph.
-- Layout: **deterministic radial/tree slots + one-shot collision pass** (recommended).
+- Layout: **deterministic radial/tree slots + one-shot collision pass** (confirmed).
 
 Still open:
 
