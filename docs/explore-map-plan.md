@@ -4,6 +4,18 @@ Branch: `feat/antd-explore-map` (off `feat/antd-control`)
 Status: planning
 Last updated: 2026-12-11
 
+## Confirmed decisions
+
+- MVP starts with a **pannable neighbourhood**; a persistent, visited world comes later.
+- **Node dragging is removed.** Dragging anywhere pans the map; clicking/tapping a card
+  focuses that artist.
+- Start with **8 ancestors and 8 descendants** per neighbourhood, then “load more”.
+- The focus card is **part of the world** and pans with everything else. The map is made of
+  many artist cards; the artist currently being centred gets the focused treatment, and
+  earlier focus cards remain in the world.
+- Layout approach is still open; the recommendation is a deterministic radial/tree
+  placement plus a one-shot collision pass (see §6).
+
 ## 1. Goal
 
 Turn the Explore page from a recentered radial view into a navigable influence map:
@@ -52,15 +64,16 @@ legible, and never try to render the full 5,000-artist graph at once.
 ### MVP (phase 1)
 
 - A full-bleed, world-space canvas with the current focus near the centre.
-- Drag the background to pan; wheel or pinch to zoom around the pointer.
-- Drag a node to reposition it locally; click/tap a node to focus it.
+- Drag anywhere on the background to pan; wheel or pinch to zoom around the pointer.
+- Click/tap an artist card to focus it. Cards are not draggable; dragging always pans.
 - Focusing a node:
   - keeps the existing world visible;
   - animates the camera to the node;
-  - loads its ancestor/descendant neighbourhood;
+  - loads its ancestor/descendant neighbourhood (8 per side initially);
   - places new cards in free space around it;
   - adds its edges to the existing web.
-- Search jumps to an artist and resets the camera to that focus.
+- Focus cards live in the world and pan with it; previous focus cards remain visible.
+- Search jumps to an artist and moves the camera to that focus.
 - A compact trail shows the visited foci and can jump back.
 - A drawer holds the focused/selected artist details and the full ancestor/descendant lists.
 - Ant Design `FloatButton` controls for zoom in, zoom out and recenter.
@@ -78,18 +91,17 @@ legible, and never try to render the full 5,000-artist graph at once.
 
 | Action | Desktop | Touch |
 |---|---|---|
-| Pan | drag empty background | one-finger drag on background |
+| Pan | drag anywhere on the background | one-finger drag |
 | Zoom | wheel / trackpad pinch | two-finger pinch |
-| Focus a node | click | tap |
-| Move a node | drag the card | long-press then drag (or omit in MVP) |
-| Open details | click/focus node; drawer on demand | tap node; bottom sheet |
+| Focus an artist | click a card | tap a card |
+| Open details | click/focus a card; drawer on demand | tap a card; bottom sheet |
 | Return | breadcrumb / Back | breadcrumb / Back |
 | Recenter | FloatButton | FloatButton |
 
 Rules:
 
-- Background drag never focuses a node; node drag never pans the map.
-- Clicking a node should not fire after a drag. Use the existing `suppressClickUntil` idea.
+- Dragging always pans the map; it never moves a card or changes focus.
+- Clicking a card focuses that artist; a click that follows a pan is suppressed.
 - Clamp zoom to a sensible range (proposal: `0.55`–`2.5`).
 - Pan/zoom use CSS transforms on a world wrapper, updated imperatively per animation frame,
   not React state per pointer move.
@@ -102,20 +114,35 @@ Use **world coordinates** for nodes and edges. The camera is `{ x, y, zoom }`.
 - Initial focus at `(0, 0)`.
 - Ancestors are placed in columns/arcs to the left; descendants to the right.
 - Keep the existing direction language: arrows point influencer → influenced.
+- Load 8 per side initially; “load more” extends that side.
 - Use a deterministic radial/tree placement for new neighbours:
   - vertical spread based on rank (fame/degree) and available space;
   - collisions resolved with a small separation pass;
-  - avoid overlapping the focus card.
+  - avoid overlapping other cards, not just the focus.
 - When focusing a node:
   - keep its world position;
   - centre it in the viewport;
   - place new ancestors further left, descendants further right;
   - keep previously loaded nodes where they are.
+- Every artist card lives in the world and pans with it. The centred card gets the focused
+  treatment; earlier focus cards remain in the world as normal cards.
 - Maintain a **node budget** (proposal: 250 loaded nodes / 600 edges in phase 1–2).
   - When exceeded, fade and prune nodes farthest from the camera or older than the
     last N focuses.
-- Do not run a continuous force simulation for the whole world. A one-shot layout +
-  collision pass is enough; the current game-board physics is tuned for a different job.
+
+### Layout approach (#5)
+
+Two options:
+
+- **Deterministic radial/tree slots** — ancestors fan left, descendants fan right, each new
+  card gets a predictable free slot. Stable and easy to read; no motion once placed.
+- **Constrained force layout** — cards repel each other and edges pull connected cards
+  together, with soft directional constraints. More organic, but positions can drift when
+  new cards load and it costs more CPU.
+
+**Recommendation:** deterministic radial/tree slots plus a **one-shot collision/separation
+pass**. That keeps the current ancestor-left/descendant-right structure and the spider-web
+look, while avoiding the jitter and continuous cost of a force simulation.
 
 ## 7. Data and loading
 
@@ -149,9 +176,7 @@ type ExploreNeighborhood = {
 - Prefetch the neighbourhood of a hovered node only after a short delay (phase 2).
 - Detached misses do not exist on Explore; every branch is a real edge.
 
-Open data question: should the map cap each side at e.g. 12 visible cards with a
-“load more” control, or load 30 and rely on culling? Recommendation: **12 per side for the
-map**, with the drawer carrying the full list.
+Confirmed: **8 cards per side** initially, with “load more” and the drawer carrying the full list.
 
 ## 8. Rendering and performance
 
@@ -210,7 +235,7 @@ Ant Design pieces:
 - Announce focus changes with `aria-live`.
 - `prefers-reduced-motion`: no camera animation; instant focus changes.
 - Mobile: hide the minimap; use a bottom sheet/Drawer; one-finger pan and pinch zoom;
-  disable node drag or require a long press; keep the focus card compact.
+  node dragging is disabled everywhere; keep cards compact.
 - Ensure edges have accessible summaries; nodes keep clear `aria-label`s.
 
 ## 12. Phased plan
@@ -248,25 +273,31 @@ Ant Design pieces:
 - Full-graph tile browsing as a separate mode.
 - Accessibility audit, analytics, empty/loading/error states.
 
-## 13. Open decisions
+## 13. Decisions and open questions
 
-1. Does node dragging stay, or is the map click-to-focus only?
-2. Should the map show ancestors and descendants together, or default to one relation at a
-   time with a filter?
-3. How many cards per side should the map show before “load more”?
-4. Should the world persist across focuses (phase 2) or reset per focus (simpler MVP)?
-5. Radial tree layout vs a constrained force layout for new nodes?
-6. Do we want the focus card fixed in the viewport, or placed in the world and panned with
-   everything else?
-7. Should the drawer be a Drawer on desktop and a bottom sheet on mobile?
-8. How aggressively should we prefetch neighbours on hover?
+Resolved:
+
+- MVP: **pannable neighbourhood**; persistent world follows in phase 2.
+- Node dragging: **removed**; dragging pans the map.
+- Density: **8 cards per side**, then “load more”.
+- Focus cards: **world objects**; multiple focus cards coexist and pan with the graph.
+- Layout: **deterministic radial/tree slots + one-shot collision pass** (recommended).
+
+Still open:
+
+1. Show ancestors and descendants together, or default to one relation at a time with a
+   filter?
+2. Should the details panel be a Drawer on desktop and a bottom sheet on mobile?
+3. How aggressively should we prefetch neighbours on hover?
+4. When the persistent world lands, how many previous focuses should stay loaded before
+   pruning?
 
 ## 14. Risks and mitigations
 
 - **High-degree artists** (hundreds of neighbours) — cap per side, page the drawer, never
   render all at once.
 - **DOM performance** — cull, memoize, cap the world, move to Canvas if needed.
-- **Gesture conflicts** — background pan vs node drag vs pinch; define hit areas and use
+- **Gesture conflicts** — background pan vs pinch vs card click; define hit areas and use
   pointer capture carefully.
 - **Loss of context on focus** — persist visited nodes in the world (phase 2) and animate
   the camera rather than replacing the graph.
