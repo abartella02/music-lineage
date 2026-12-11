@@ -34,7 +34,8 @@ Live: `http://localhost:3002`
 - [ ] **Hints favor one endpoint** — requesting a hint only seems to give hints about the target artist, not the source artist. It should hint whichever endpoint currently has fewer user-attached nodes.
 - [x] **Desktop Hint/Give up sizing** — Hint and Give up should be equal width, about half the New pair button, with a small gap so the pair plus gap fills the same width as New pair.
   - Implemented with a two-column grid; approved and committed.
-- [ ] **Give up outline** — the “Give up” button needs an outline.
+- [x] **Give up outline** — the “Give up” button needs an outline.
+  - Switched to the default outlined button; it matches Hint at 116px and the same border. Approved and committed.
 - [ ] **Composer caret alignment** — the input/search box caret is not vertically centered with the text; it sits a little too far down.
 - [ ] **Verbosity / redundant info** — the page is too verbose. Meaningless labels everywhere, redundant and useless info. Examples:
   - “Training simulation”

@@ -492,10 +492,9 @@ export default function Game(props: DailyProps) {
       ) : (
         <Button
           size="small"
-          type="text"
           onClick={() => setConfirmGiveUp(true)}
           disabled={pending}
-          className="!h-8 !font-mono !text-[9px] !uppercase !tracking-[0.14em] !text-steel hover:!text-rust"
+          className="!h-8 !font-mono !text-[9px] !uppercase !tracking-[0.14em] !text-steel hover:!border-rust/60 hover:!text-rust"
         >
           Give up
         </Button>
