@@ -21,6 +21,7 @@
     "graph:score": "tsx scripts/score-obscurity.ts",
     "graph:images": "tsx scripts/fetch-images.ts",
     "graph:enrich": "tsx scripts/enrich-artists.ts",
+    "graph:clean-pop-rock": "tsx scripts/fix-pop-rock.ts",
     "graph:members": "tsx scripts/fetch-members.ts",
     "graph:inherit": "tsx scripts/inherit-influences.ts",
     "graph:discover": "tsx scripts/discover-edges.ts",
