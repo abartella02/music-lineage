@@ -639,7 +639,7 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
                       {node.card.name}
                     </span>
                     <span className="mt-0.5 block truncate font-mono text-[7px] uppercase tracking-[0.1em] text-steel/70">
-                      {[node.card.era, node.card.genres[0]]
+                      {[node.card.era, node.card.genres.slice(0, 2).join(" / ")]
                         .filter(Boolean)
                         .join(" · ") || node.card.bucketLabel}
                     </span>
@@ -718,7 +718,7 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
               <Tag className="!m-0 !border-smoke !bg-night/60 !font-mono !text-[8px] !uppercase !tracking-[0.1em] !text-parchment/70">
                 {focusCard.bucketLabel}
               </Tag>
-              {focusCard.genres.slice(0, 2).map((genre) => (
+              {focusCard.genres.map((genre) => (
                 <Tag
                   key={genre}
                   className="!m-0 !border-smoke !bg-night/60 !font-mono !text-[8px] !uppercase !tracking-[0.1em] !text-steel/70"

@@ -2,7 +2,7 @@ import { loadEnvConfig } from "@next/env";
 
 loadEnvConfig(process.cwd());
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { closeDb, getDb } from "../src/db/index";
 import {
   artistExternalIds,
@@ -25,13 +25,39 @@ import { chunk, slugify } from "./lib/util";
  * added alongside whatever is already there.
  *
  * Usage:
- *   npm run graph:enrich [-- --limit=200] [--dry-run] [--refresh]
+ *   npm run graph:enrich [-- --limit=200] [--dry-run] [--refresh] [--top]
  */
 
 const WIKIDATA_API = "https://www.wikidata.org/w/api.php";
 const USER_AGENT = `Lineage/0.1 (${process.env.MUSICBRAINZ_CONTACT ?? "lineage-dev@example.com"})`;
 const BATCH_SIZE = 50;
 const MAX_GENRES = 4;
+const MAX_GENRES_TOP = 7;
+const TOP_OBSCURITY = 0.4;
+
+const NON_MUSIC_GENRES = new Set([
+  "comedy film",
+  "drama film",
+  "film",
+  "cinema",
+  "television",
+  "television film",
+  "silent film",
+  "short film",
+  "documentary film",
+  "animated film",
+  "action film",
+  "horror film",
+  "romance film",
+  "thriller film",
+  "musical film",
+  "adventure film",
+  "science fiction film",
+  "fantasy film",
+  "crime film",
+  "war film",
+  "western film",
+]);
 
 type Claim = { mainsnak?: { datavalue?: { value?: unknown } } };
 type Claims = Record<string, Claim[]>;
@@ -45,7 +71,7 @@ type Enrichment = {
   artistId: string;
   era: string | null;
   origin: string | null;
-  genres: { id: string; name: string }[];
+  genres: { id: string; name: string; position: number }[];
 };
 
 function flagValue(name: string): string | undefined {
@@ -95,19 +121,64 @@ function decade(year: number): string {
   return `${Math.floor(year / 10) * 10}s`;
 }
 
-function eraFromClaims(claims: Claims): string | null {
+function eraFromClaims(claims: Claims, isHuman: boolean): string | null {
+  const workStart = claimYear(claims, "P2031");
+  const workEnd = claimYear(claims, "P2032");
   const born = claimYear(claims, "P569");
   const died = claimYear(claims, "P570");
   const founded = claimYear(claims, "P571");
   const dissolved = claimYear(claims, "P576");
 
-  const start = born ?? founded;
+  const start = isHuman ? workStart ?? born : founded ?? workStart ?? born;
   if (!start) return null;
-  const end = died ?? dissolved;
+  const end = isHuman ? workEnd ?? died : dissolved ?? workEnd ?? died;
   if (!end) return `${decade(start)}–present`;
   const startDecade = Math.floor(start / 10) * 10;
   const endDecade = Math.floor(end / 10) * 10;
+  if (endDecade < startDecade) return decade(start);
   return startDecade === endDecade ? decade(start) : `${startDecade}s–${endDecade}s`;
+}
+
+const GENRE_ALIASES: Record<string, string> = {
+  "r&b;": "R&B",
+  "r&b": "R&B",
+  "rhythm and blues": "R&B",
+  "contemporary r&b": "R&B",
+  "pop music": "Pop",
+  "rock music": "Rock",
+  "soul music": "Soul",
+  "disco music": "Disco",
+  "funk music": "Funk",
+  "hard rock music": "Hard Rock",
+  "pop rock music": "Pop Rock",
+  "hip hop music": "Hip Hop",
+  "country music": "Country",
+  "folk music": "Folk",
+  "jazz music": "Jazz",
+  "electronic music": "Electronic",
+  "dance music": "Dance",
+  "classical music": "Classical",
+  "blues music": "Blues",
+  "reggae music": "Reggae",
+};
+
+/** Short, canonical display name so Wikidata and AllMusic don't form duplicates. */
+function canonicalGenre(label: string): string {
+  const cleaned = label
+    .replace(/[;,]+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const alias = GENRE_ALIASES[cleaned.toLowerCase()];
+  if (alias) return alias;
+  return cleaned
+    .split(" ")
+    .map((word) => {
+      const lower = word.toLowerCase();
+      if (["and", "of", "the", "in", "for"].includes(lower)) return lower;
+      if (lower === "r&b") return "R&B";
+      return word.charAt(0).toUpperCase() + word.slice(1);
+    })
+    .join(" ");
 }
 
 /** Keeps the curated US/UK shorthand; everything else stays as Wikidata names it. */
@@ -179,6 +250,7 @@ async function main() {
   const limitRaw = Number(flagValue("limit") ?? "0");
   const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.floor(limitRaw) : 0;
   const refresh = process.argv.includes("--refresh");
+  const topOnly = process.argv.includes("--top");
   const dryRun = process.argv.includes("--dry-run");
   const db = getDb();
 
@@ -188,20 +260,39 @@ async function main() {
       .select({ artistId: artistExternalIds.artistId, externalId: artistExternalIds.externalId })
       .from(artistExternalIds)
       .where(eq(artistExternalIds.provider, "wikidata")),
-    db.select({ artistId: artistGenres.artistId }).from(artistGenres).groupBy(artistGenres.artistId),
+    db
+      .select({
+        artistId: artistGenres.artistId,
+        genreId: artistGenres.genreId,
+        position: artistGenres.position,
+        name: genres.name,
+      })
+      .from(artistGenres)
+      .innerJoin(genres, eq(genres.id, artistGenres.genreId)),
   ]);
 
   const qidByArtist = new Map(externalRows.map((row) => [row.artistId, row.externalId]));
-  const withGenres = new Set(genreRows.map((row) => row.artistId));
+  const genresByArtist = new Map<
+    string,
+    { id: string; name: string; position: number }[]
+  >();
+  for (const row of genreRows) {
+    const list = genresByArtist.get(row.artistId) ?? [];
+    list.push({ id: row.genreId, name: row.name, position: row.position });
+    genresByArtist.set(row.artistId, list);
+  }
+  const withGenres = new Set(genresByArtist.keys());
 
   let targets = artistRows.filter((artist) => {
     if (!qidByArtist.has(artist.id)) return false;
-    return refresh || artist.era === "" || !withGenres.has(artist.id);
+    if (topOnly && artist.obscurity >= TOP_OBSCURITY) return false;
+    return topOnly || refresh || artist.era === "" || !withGenres.has(artist.id);
   });
   if (limit) targets = targets.slice(0, limit);
 
   console.log(
     `${targets.length} artists missing era, genres or both` +
+      (topOnly ? " (top household/niche refresh)" : "") +
       (refresh ? " (refresh: existing values can be replaced)" : "") +
       (dryRun ? " · dry run" : ""),
   );
@@ -223,27 +314,47 @@ async function main() {
     const entity = entities.get(qidByArtist.get(artist.id) as string);
     if (!entity) continue;
 
-    const era = refresh || artist.era === "" ? eraFromClaims(entity.claims) : null;
+    const shouldRefresh = refresh || topOnly;
+    const era =
+      shouldRefresh || artist.era === ""
+        ? eraFromClaims(entity.claims, entity.isHuman)
+        : null;
 
     let origin: string | null = null;
-    if (refresh || artist.origin === "") {
+    if (shouldRefresh || artist.origin === "") {
       const countryQid =
         claimEntities(entity.claims, "P495")[0] ?? claimEntities(entity.claims, "P27")[0];
       const label = countryQid ? labels.get(countryQid) : undefined;
       if (label) origin = normalizeCountry(label);
     }
 
-    const genres: { id: string; name: string }[] = [];
-    if (refresh || !withGenres.has(artist.id)) {
-      const seen = new Set<string>();
+    const existing = genresByArtist.get(artist.id) ?? [];
+    const existingIds = new Set(existing.map((genre) => genre.id));
+    const seen = new Set(existingIds);
+    let nextPosition =
+      existing.reduce((max, genre) => Math.max(max, genre.position + 1), 0) || 0;
+    const maxTotal = topOnly
+      ? Math.max(MAX_GENRES_TOP, existing.length)
+      : MAX_GENRES;
+    const genres: { id: string; name: string; position: number }[] = [];
+    if (shouldRefresh || !withGenres.has(artist.id)) {
       for (const qid of claimEntities(entity.claims, "P136")) {
-        const name = labels.get(qid);
-        if (!name || name.toLowerCase() === "music") continue;
+        const rawName = labels.get(qid);
+        if (!rawName) continue;
+        const name = canonicalGenre(rawName);
+        if (
+          !name ||
+          name.toLowerCase() === "music" ||
+          NON_MUSIC_GENRES.has(name.toLowerCase())
+        ) {
+          continue;
+        }
         const id = slugify(name);
         if (!id || seen.has(id)) continue;
         seen.add(id);
-        genres.push({ id, name });
-        if (genres.length >= MAX_GENRES) break;
+        genres.push({ id, name, position: nextPosition });
+        nextPosition += 1;
+        if (seen.size >= maxTotal) break;
       }
     }
 
@@ -261,6 +372,12 @@ async function main() {
     for (const sample of samples) console.log(`  ${sample}`);
   }
 
+  const debugArtist = flagValue("artist");
+  if (debugArtist) {
+    const update = updates.find((row) => row.artistId === debugArtist);
+    console.log(`Debug ${debugArtist}:`, update ?? "not in target set");
+  }
+
   if (dryRun) {
     console.log(
       `Dry run: ${updates.length} artists would change, ` +
@@ -275,7 +392,23 @@ async function main() {
     for (const genre of update.genres) allGenres.set(genre.id, genre.name);
   }
   for (const batch of chunk([...allGenres].map(([id, name]) => ({ id, name })), 500)) {
-    if (batch.length) await db.insert(genres).values(batch).onConflictDoNothing();
+    if (batch.length) {
+      await db
+        .insert(genres)
+        .values(batch)
+        .onConflictDoUpdate({
+          target: genres.id,
+          set: { name: sql`excluded.name` },
+        });
+    }
+  }
+
+  // Normalize legacy AllMusic names such as "R&B;".
+  for (const genreRow of await db.select().from(genres)) {
+    const cleaned = genreRow.name.replace(/[;,]+$/g, "").trim();
+    if (cleaned && cleaned !== genreRow.name) {
+      await db.update(genres).set({ name: cleaned }).where(eq(genres.id, genreRow.id));
+    }
   }
 
   let updated = 0;
@@ -288,10 +421,10 @@ async function main() {
       await db.update(artists).set(patch).where(eq(artists.id, update.artistId));
     }
     if (update.genres.length) {
-      const rows = update.genres.map((genre, position) => ({
+      const rows = update.genres.map((genre) => ({
         artistId: update.artistId,
         genreId: genre.id,
-        position,
+        position: genre.position,
       }));
       const inserted = await db
         .insert(artistGenres)

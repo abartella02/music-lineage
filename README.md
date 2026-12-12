@@ -52,7 +52,7 @@ npm run check:db     # validate the live graph, identities and puzzles
 - Guess resolution, hints, practice pairs and the give-up route all run as **server actions**. The browser never receives the full graph — only the artists it has placed, the edges between them, and (after a give-up) the shortest route.
 - Daily board progress is stored in `localStorage`; **solves and streaks are recorded server-side** against an anonymous player id in an HttpOnly cookie, so clearing the browser does not reset a streak.
 - Practice mode generates random pairs with at least three links between them.
-- **Explore** (`/explore`) turns the graph into a traversable constellation: the focused artist sits in the centre, ancestors arc to the left on dashed edges, descendants to the right on solid edges, and clicking any node moves it into focus. A trail lets you rewind. Each card shows a portrait (Wikidata P18, cached as a Commons thumbnail URL), era, origin, genres and an obscurity pill. Like the game, the page only receives the focused card and its neighbours.
+- **Explore** (`/explore`) is a pannable influence map: drag the canvas to pan, scroll to zoom, and click a card to focus it. Focusing loads an 8+8 ancestor/descendant neighbourhood while previously loaded cards stay in the world; a trail rewinds the journey and the details drawer shows the focused artist's metadata. Like the game, the page only receives bounded neighbourhoods, never the full graph.
 
 ## Data
 
@@ -181,6 +181,7 @@ npm run graph:publish                     # promote 5,000 connected artists
 npm run graph:score                       # refresh obscurity scores
 npm run graph:images                      # fetch portraits from Wikidata P18
 npm run graph:enrich                      # fill missing era, genres and origin from Wikidata
+npm run graph:enrich -- --top             # strengthen household/niche era + genres in place
 npm run graph:verify -- --limit=200       # optional: add Wikipedia citations
 npm run graph:discover -- --limit=200     # optional: mine influence/legacy sections
 npm run check:db
@@ -192,7 +193,7 @@ npm run stats:players                     # player totals, daily actives and sol
 - `graph:publish` selects the giant connected component, keeps one artist per normalized name, publishes the core and its edges, and repairs any puzzle pair that the larger graph made adjacent. Artists already published keep a 2,000-point head start, so the playable set turns over gradually; a famous act known only from Wikipedia discovery still replaces a much more obscure published artist.
 - `graph:score` recomputes the artist-level obscurity score used to keep practice pairs and suggestions guessable. `graph:publish` runs it automatically.
 - `graph:images` reads the Wikidata P18 claim, asks Commons for the real file width, retries soft files through the English Wikipedia page image, and keeps the sharpest version it finds (served as an 800px thumbnail). Low-resolution portraits are kept on purpose — a slightly blurry photo reads better than a monogram — and `image_width` records the delivered size so soft files can be filtered again later.
-- `graph:enrich` fills what the AllMusic import cannot: era from P569/P570 (born/died) or P571/P576 (founded/dissolved), genres from P136, and origin from P495/P27. It only touches missing fields unless `--refresh` is passed, so curated and imported values stay authoritative. Wikipedia-discovered artists are the main audience.
+- `graph:enrich` fills what the AllMusic import cannot: era from P2031/P2032 (work period) or P569/P570 (born/died) and P571/P576 (founded/dissolved), genres from P136, and origin from P495/P27. It only touches missing fields unless `--refresh` is passed, so curated and imported values stay authoritative. `--top` refreshes household and niche artists in place (obscurity below 0.4): active-year eras, origin, and up to seven canonical genres, keeping existing genres and cleaning legacy names such as `R&B;`.
 - `graph:verify` reads Wikipedia articles, stores per-edge citations with revision ids and quotes, and upgrades `dataset` edges to `verified`.
 - `graph:discover` mines Wikipedia influence and legacy sections for new artists and edges, inserting them as candidates and drafts with citations. See [Wikipedia section discovery](#wikipedia-section-discovery).
 

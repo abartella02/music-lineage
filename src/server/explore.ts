@@ -73,7 +73,7 @@ function toCard(artist: Artist, adjacency: Adjacency): ExploreCard {
     name: artist.name,
     era: artist.era,
     origin: artist.origin,
-    genres: artist.genres.slice(0, 3),
+    genres: artist.genres.slice(0, 7),
     obscurity,
     bucket,
     bucketLabel: PRACTICE_BUCKET_LABELS[bucket],
