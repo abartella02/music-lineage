@@ -89,6 +89,26 @@ textarea::placeholder {
   }
 }
 
+@keyframes map-node-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes map-edge-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @keyframes pulse-dot {
   0%,
   100% {
@@ -126,6 +146,14 @@ textarea::placeholder {
 
 .animate-inspector {
   animation: inspector-in 150ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.map-node-entering {
+  animation: map-node-in 500ms ease both;
+}
+
+.map-edge-entering {
+  animation: map-edge-in 500ms ease both;
 }
 
 .animate-glow {

@@ -67,7 +67,8 @@ legible, and never try to render the full 5,000-artist graph at once.
 4. **Readable at a glance.** Cards and labels stay legible; edges stay quiet until hovered.
 5. **Never punish a big artist.** High-degree artists get paged, sampled or grouped.
 6. **Works on touch.** One-finger pan, pinch zoom, tap to focus.
-7. **Short transitions.** Camera moves and new-node reveals should be quick and steady.
+7. **Deliberate transitions.** Camera moves and new-node reveals should feel steady; the old
+   tree dissolves rather than snapping away.
 8. **Accessible by keyboard.** Pan, zoom, focus and drawer navigation must all be reachable.
 
 ## 4. Recommended experience
@@ -132,9 +133,12 @@ Use **world coordinates** for nodes and edges. The camera is `{ x, y, zoom }`.
   - avoid overlapping other cards, not just the focus.
 - When focusing a node:
   - keep its world position;
-  - centre it in the viewport;
+  - centre it in the viewport without zooming past the width of an 8-card column;
   - place new ancestors further left, descendants further right;
-  - keep previously loaded nodes where they are.
+  - keep the previously focused card visible and slide it into its new ancestor or
+    descendant slot;
+  - fade the rest of the previous tree out, then prune it once the dissolve finishes;
+  - fade the new cards and edges in over the same window.
 - Every artist card lives in the world and pans with it. The centred card gets the focused
   treatment; earlier focus cards remain in the world as normal cards.
 - Maintain a **node budget** (proposal: 250 loaded nodes / 600 edges in phase 1–2).

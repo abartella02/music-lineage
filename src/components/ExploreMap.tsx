@@ -25,6 +25,8 @@ type WorldNode = {
   y: number;
   width: number;
   height: number;
+  /** Transition state while a focus change is settling. */
+  phase?: "entering" | "leaving";
 };
 
 type WorldEdge = {
@@ -32,6 +34,7 @@ type WorldEdge = {
   from: string;
   to: string;
   relation: ExploreBranch["relation"];
+  phase?: "entering" | "leaving";
 };
 
 type World = {
@@ -46,6 +49,11 @@ const ROW_GAP = 78;
 const NODE_LIMIT = 8;
 const MIN_ZOOM = 0.55;
 const MAX_ZOOM = 2.5;
+/** Focusing never zooms in past this, so an 8-card column stays in frame. */
+const FOCUS_ZOOM_MAX = 0.82;
+/** How long the previous tree takes to dissolve before it is pruned. */
+const DISSOLVE_MS = 600;
+const DISSOLVE_CLEANUP_MS = 700;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -155,42 +163,136 @@ function buildInitialWorld(initial: ExploreNeighborhood): World {
   return { nodes, edges };
 }
 
-function mergeNeighborhood(
-  world: World,
-  focusNode: WorldNode,
+/**
+ * Build the next focus world.
+ *
+ * The clicked card becomes the new focus and keeps its world position. Its
+ * neighbourhood is placed around it; the previous focus is retained and moved
+ * into its new ancestor/descendant slot. Everything else from the previous
+ * tree is marked as leaving so it can dissolve.
+ */
+function buildFocusWorld(
+  current: World,
+  nextFocus: WorldNode,
+  previousFocusId: string,
   neighborhood: ExploreNeighborhood,
 ): World {
-  const nodes = { ...world.nodes };
-  const edges = { ...world.edges };
-  const all = Object.values(nodes);
+  const oldNodes = Object.values(current.nodes).filter((node) => node.phase !== "leaving");
+  const oldEdges = Object.values(current.edges).filter((edge) => edge.phase !== "leaving");
+  const oldById = new Map(oldNodes.map((node) => [node.id, node]));
+  const previousFocus = oldById.get(previousFocusId);
 
-  const addSide = (branches: ExploreBranch[], direction: -1 | 1) => {
+  const ancestors = [...neighborhood.ancestors];
+  const descendants = [...neighborhood.descendants];
+
+  if (previousFocus && previousFocus.id !== nextFocus.id) {
+    const inAncestors = ancestors.some((branch) => branch.card.id === previousFocus.id);
+    const inDescendants = descendants.some((branch) => branch.card.id === previousFocus.id);
+    if (!inAncestors && !inDescendants) {
+      const oldEdge = oldEdges.find(
+        (edge) =>
+          (edge.from === previousFocus.id && edge.to === nextFocus.id) ||
+          (edge.from === nextFocus.id && edge.to === previousFocus.id),
+      );
+      if (oldEdge) {
+        if (oldEdge.from === previousFocus.id) {
+          ancestors.push({ card: previousFocus.card, relation: "influencedBy" });
+        } else {
+          descendants.push({ card: previousFocus.card, relation: "influenced" });
+        }
+      }
+    }
+  }
+
+  const nextNodes = new Map<string, WorldNode>();
+  const nextEdges = new Map<string, WorldEdge>();
+  nextNodes.set(nextFocus.id, { ...nextFocus, phase: undefined });
+
+  const placeSide = (branches: ExploreBranch[], direction: -1 | 1) => {
     const count = branches.length;
     branches.forEach((branch, index) => {
-      if (branch.card.id === focusNode.id) return;
-      if (!nodes[branch.card.id]) {
-        const node: WorldNode = {
-          id: branch.card.id,
-          card: branch.card,
-          x: focusNode.x + direction * COLUMN_GAP,
-          y: focusNode.y + (index - (count - 1) / 2) * ROW_GAP,
-          width: NODE_WIDTH,
-          height: NODE_HEIGHT,
-        };
-        resolveCollision(node, all);
-        nodes[node.id] = node;
-        all.push(node);
+      if (branch.card.id === nextFocus.id) return;
+      const existing = oldById.get(branch.card.id);
+      const node: WorldNode = existing
+        ? {
+            ...existing,
+            x: nextFocus.x + direction * COLUMN_GAP,
+            y: nextFocus.y + (index - (count - 1) / 2) * ROW_GAP,
+            phase: undefined,
+          }
+        : {
+            id: branch.card.id,
+            card: branch.card,
+            x: nextFocus.x + direction * COLUMN_GAP,
+            y: nextFocus.y + (index - (count - 1) / 2) * ROW_GAP,
+            width: NODE_WIDTH,
+            height: NODE_HEIGHT,
+            phase: "entering",
+          };
+      resolveCollision(node, [nextFocus, ...nextNodes.values()]);
+      nextNodes.set(node.id, node);
+
+      const edge = edgeFor(nextFocus.id, branch);
+      if (edge.from !== edge.to) {
+        const existingEdge = oldEdges.find((item) => item.key === edge.key);
+        nextEdges.set(edge.key, { ...edge, phase: existingEdge ? undefined : "entering" });
       }
-      const edge = edgeFor(focusNode.id, branch);
-      if (edge.from !== edge.to && !edges[edge.key]) edges[edge.key] = edge;
     });
   };
 
-  addSide(neighborhood.ancestors, -1);
-  addSide(neighborhood.descendants, 1);
+  placeSide(ancestors, -1);
+  placeSide(descendants, 1);
 
-  // TODO: prune the oldest/farthest cards once the world exceeds the node budget.
-  return { nodes, edges };
+  // An older visited node that is not a direct neighbour stays as a context
+  // card, but we do not invent an edge for it.
+  if (
+    previousFocus &&
+    previousFocus.id !== nextFocus.id &&
+    !nextNodes.has(previousFocus.id)
+  ) {
+    const direction = nextFocus.x < previousFocus.x ? 1 : -1;
+    const node: WorldNode = {
+      ...previousFocus,
+      x: nextFocus.x + direction * COLUMN_GAP,
+      y: nextFocus.y,
+      phase: undefined,
+    };
+    resolveCollision(node, [nextFocus, ...nextNodes.values()]);
+    nextNodes.set(node.id, node);
+  }
+
+  for (const edge of oldEdges) {
+    if (nextEdges.has(edge.key)) continue;
+    if (nextNodes.has(edge.from) && nextNodes.has(edge.to)) {
+      nextEdges.set(edge.key, { ...edge, phase: undefined });
+    } else {
+      nextEdges.set(edge.key, { ...edge, phase: "leaving" });
+    }
+  }
+
+  for (const node of oldNodes) {
+    if (!nextNodes.has(node.id)) nextNodes.set(node.id, { ...node, phase: "leaving" });
+  }
+
+  return {
+    nodes: Object.fromEntries(nextNodes),
+    edges: Object.fromEntries(nextEdges),
+  };
+}
+
+/** Remove everything that finished dissolving and clear the entering markers. */
+function finishTransition(world: World): World {
+  const nodes = Object.values(world.nodes)
+    .filter((node) => node.phase !== "leaving")
+    .map((node) => ({ ...node, phase: undefined }));
+  const nodeMap = Object.fromEntries(nodes.map((node) => [node.id, node]));
+  const edges = Object.values(world.edges)
+    .filter(
+      (edge) =>
+        edge.phase !== "leaving" && nodeMap[edge.from] !== undefined && nodeMap[edge.to] !== undefined,
+    )
+    .map((edge) => ({ ...edge, phase: undefined }));
+  return { nodes: nodeMap, edges: Object.fromEntries(edges.map((edge) => [edge.key, edge])) };
 }
 
 function borderPoint(node: WorldNode, towardX: number, towardY: number) {
@@ -225,7 +327,8 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
   const cameraRef = useRef<Camera>({ x: 0, y: 0, zoom: 0.78 });
   const initializedRef = useRef(false);
   const animRef = useRef<number | null>(null);
-  const loadedRef = useRef<Set<string>>(new Set([initial.focus.id]));
+  const transitionTimerRef = useRef<number | null>(null);
+  const focusRequestRef = useRef(0);
   const suppressClickUntil = useRef(0);
   const dragRef = useRef<{
     pointerId: number;
@@ -259,7 +362,7 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
         return;
       }
       const started = performance.now();
-      const duration = 220;
+      const duration = 300;
       const step = (now: number) => {
         const t = Math.min(1, (now - started) / duration);
         const eased = 1 - (1 - t) ** 3;
@@ -298,6 +401,7 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
   useEffect(() => {
     return () => {
       if (animRef.current !== null) cancelAnimationFrame(animRef.current);
+      if (transitionTimerRef.current !== null) window.clearTimeout(transitionTimerRef.current);
     };
   }, []);
 
@@ -339,32 +443,64 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
 
   const focusById = (id: string, openDetails = false) => {
     const node = world.nodes[id];
-    if (!node) {
-      router.push(`/explore?artist=${encodeURIComponent(id)}`);
+    if (!node || node.phase === "leaving") {
+      if (!node) router.push(`/explore?artist=${encodeURIComponent(id)}`);
       return;
     }
+    const previousFocusId = focusId;
+    if (id === previousFocusId) {
+      animateCameraTo(node.x, node.y);
+      if (openDetails) setDetailsOpen(true);
+      return;
+    }
+
     setFocusId(id);
     setVisited((current) => new Set(current).add(id));
     setTrail((current) => {
-      if (current[current.length - 1]?.id === id) return current;
-      return [...current, { id, name: node.card.name }];
+      // Navigating back to an earlier step trims the trail to that point.
+      const index = current.findIndex((step) => step.id === id);
+      if (index >= 0) return current.slice(0, index + 1);
+      return [...current, { id, name: node.card.name }].slice(-8);
     });
     if (openDetails) setDetailsOpen(true);
-    animateCameraTo(node.x, node.y, Math.max(cameraRef.current.zoom, 0.9));
+    animateCameraTo(
+      node.x,
+      node.y,
+      Math.min(cameraRef.current.zoom, FOCUS_ZOOM_MAX),
+    );
 
-    if (loadedRef.current.has(id)) return;
-    loadedRef.current.add(id);
+    const requestId = ++focusRequestRef.current;
+    const transition = (neighborhood: ExploreNeighborhood) => {
+      if (focusRequestRef.current !== requestId) return;
+      setWorld((current) => buildFocusWorld(current, node, previousFocusId, neighborhood));
+      setNeighborhoods((current) => ({ ...current, [id]: neighborhood }));
+      if (transitionTimerRef.current !== null) window.clearTimeout(transitionTimerRef.current);
+      transitionTimerRef.current = window.setTimeout(() => {
+        transitionTimerRef.current = null;
+        setWorld((current) => finishTransition(current));
+      }, DISSOLVE_CLEANUP_MS);
+    };
+
+    const cached = neighborhoods[id];
+    if (cached) {
+      transition(cached);
+      return;
+    }
+
     setLoading(true);
     exploreNeighborhoodAction(id, {
       ancestorLimit: NODE_LIMIT,
       descendantLimit: NODE_LIMIT,
     })
-      .then((neighborhood) => {
-        setWorld((current) => mergeNeighborhood(current, node, neighborhood));
-        setNeighborhoods((current) => ({ ...current, [id]: neighborhood }));
+      .then(transition)
+      .catch(() => {
+        if (focusRequestRef.current === requestId) {
+          setMessage("Could not load this neighbourhood.");
+        }
       })
-      .catch(() => setMessage("Could not load this neighbourhood."))
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (focusRequestRef.current === requestId) setLoading(false);
+      });
   };
 
   const recenter = () => {
@@ -496,7 +632,7 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
         >
           Recenter
         </Button>
-        <div className="ml-auto max-w-[55%] overflow-x-auto whitespace-nowrap">
+        <div className="ml-auto min-w-0 max-w-[55%] overflow-x-auto whitespace-nowrap [&_.ant-breadcrumb-list]:!flex-nowrap">
           <Breadcrumb
             items={trail.map((step) => ({
               title: (
@@ -578,25 +714,35 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
                 const controlY = (from.y + to.y) / 2 + (dx / length) * bend;
                 const source = borderPoint(from, controlX, controlY);
                 const sink = borderPoint(to, controlX, controlY);
+                const leaving = edge.phase === "leaving";
+                const entering = edge.phase === "entering";
                 return (
-                  <path
+                  <g
                     key={edge.key}
-                    d={`M ${source.x} ${source.y} Q ${controlX} ${controlY} ${sink.x} ${sink.y}`}
-                    fill="none"
-                    stroke={
-                      active
-                        ? ancestor
-                          ? "rgba(245,165,36,0.82)"
-                          : "rgba(56,214,208,0.82)"
-                        : ancestor
-                          ? "rgba(245,165,36,0.24)"
-                          : "rgba(56,214,208,0.22)"
-                    }
-                    strokeWidth={active ? 1.6 : 1}
-                    strokeDasharray={ancestor ? "5 5" : undefined}
-                    strokeLinecap="round"
-                    markerEnd={`url(#map-arrow-${ancestor ? "ancestor" : "descendant"})`}
-                  />
+                    className={entering ? "map-edge-entering" : undefined}
+                    style={{
+                      opacity: leaving ? 0 : 1,
+                      transition: `opacity ${DISSOLVE_MS}ms ease`,
+                    }}
+                  >
+                    <path
+                      d={`M ${source.x} ${source.y} Q ${controlX} ${controlY} ${sink.x} ${sink.y}`}
+                      fill="none"
+                      stroke={
+                        active
+                          ? ancestor
+                            ? "rgba(245,165,36,0.82)"
+                            : "rgba(56,214,208,0.82)"
+                          : ancestor
+                            ? "rgba(245,165,36,0.24)"
+                            : "rgba(56,214,208,0.22)"
+                      }
+                      strokeWidth={active ? 1.6 : 1}
+                      strokeDasharray={ancestor ? "5 5" : undefined}
+                      strokeLinecap="round"
+                      markerEnd={`url(#map-arrow-${ancestor ? "ancestor" : "descendant"})`}
+                    />
+                  </g>
                 );
               })}
             </svg>
@@ -604,6 +750,8 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
             {nodes.map((node) => {
               const isFocus = node.id === focusId;
               const isVisited = visited.has(node.id);
+              const leaving = node.phase === "leaving";
+              const entering = node.phase === "entering" && !leaving;
               return (
                 <button
                   key={node.id}
@@ -619,7 +767,9 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
                   title={`${node.card.name}${
                     node.card.era ? ` · ${node.card.era}` : ""
                   }`}
-                  className={`absolute flex items-center gap-2 border px-2 py-1.5 text-left shadow-card outline-none transition focus-visible:ring-2 focus-visible:ring-cyan/60 ${
+                  className={`absolute flex items-center gap-2 border px-2 py-1.5 text-left shadow-card outline-none focus-visible:ring-2 focus-visible:ring-cyan/60 ${
+                    leaving ? "pointer-events-none" : ""
+                  } ${entering ? "map-node-entering" : ""} ${
                     isFocus
                       ? "border-cyan bg-cyan/[0.08] shadow-[0_0_28px_rgba(56,214,208,0.2)]"
                       : isVisited
@@ -631,6 +781,11 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
                     top: node.y - node.height / 2,
                     width: node.width,
                     minHeight: node.height,
+                    opacity: leaving ? 0 : 1,
+                    transform: leaving ? "scale(0.96)" : undefined,
+                    transition: leaving
+                      ? `opacity ${DISSOLVE_MS}ms ease, transform ${DISSOLVE_MS}ms ease`
+                      : "left 500ms ease, top 500ms ease, opacity 300ms ease, border-color 200ms ease, background-color 200ms ease",
                   }}
                 >
                   <NodeAvatar card={node.card} />
