@@ -6,9 +6,10 @@ Last updated: 2026-12-11
 
 ## Confirmed decisions
 
-- MVP starts with a **pannable neighbourhood**; a persistent, visited world comes later.
-- **Node dragging is removed.** Dragging anywhere pans the map; clicking/tapping a card
-  focuses that artist.
+- MVP starts with a **focus-driven neighbourhood**; a persistent, visited world comes later.
+- **Node dragging is removed.** Clicking/tapping a card focuses that artist. Drag-panning is
+  also off on this branch: with focus recentering, there was nothing outside the current tree
+  to pan to. A whole-graph panning-first experiment lives on its own branch.
 - Start with **8 ancestors and 8 descendants** per neighbourhood, then “load more”.
 - The focus card is **part of the world** and pans with everything else. The map is made of
   many artist cards; the artist currently being centred gets the focused treatment, and
@@ -18,10 +19,10 @@ Last updated: 2026-12-11
 ## 1. Goal
 
 Turn the Explore page from a recentered radial view into a navigable influence map:
-a continuous web of artists that you can **drag to pan**, **zoom**, and **travel through**
-without losing the surrounding context. It should feel closer to panning around a map than
-to paging through a radial diagram, while keeping the ancestor/descendant, spider-web/tree
-character of the current page.
+a continuous web of artists that you can **zoom** and **travel through** without losing the
+surrounding context, while keeping the ancestor/descendant, spider-web/tree character of the
+current page. A later experiment inverts the navigation: lay out the whole graph and make
+panning the primary way to move through it.
 
 The map is exploratory, not a puzzle. It should reward wandering, make large neighbourhoods
 legible, and never try to render the full 5,000-artist graph at once.
@@ -52,21 +53,22 @@ legible, and never try to render the full 5,000-artist graph at once.
 - `src/components/ExploreMap.tsx` replaces `ExploreTree` on `/explore`.
 - `getExploreNeighborhood()` returns the focus, 8 ancestors, 8 descendants and the full
   per-side totals; `exploreNeighborhoodAction()` powers focus changes.
-- The shell has world-space pan and wheel zoom, click-to-focus, a persistent world with
-  multiple visited/focus cards, a breadcrumb trail, a details drawer, search and
-  FloatButton zoom/recenter controls.
-- Node dragging is gone; dragging the map always pans.
+- The shell has wheel zoom, click-to-focus, a persistent world with multiple visited/focus
+  cards, a breadcrumb trail, a details drawer, search and FloatButton zoom/recenter controls.
+- Node dragging is gone, and drag-panning was removed because the focus-driven tree left
+  nothing off-screen to explore.
 - Deliberately still open: pinch zoom, viewport culling/pruning, camera state in the URL,
   full/paged branch lists in the drawer, search suggestions, and the mobile bottom sheet.
 
 ## 3. Product principles
 
-1. **Map first.** Panning is the primary way to move. Clicking is how you change focus.
+1. **Map first.** On this branch, clicking a card is how you travel; zoom and recenter frame
+   the tree.
 2. **Keep context.** Expanding a node should add to the visible web, not erase it.
 3. **Small loads.** Fetch a bounded neighbourhood at a time; never ship the whole graph.
 4. **Readable at a glance.** Cards and labels stay legible; edges stay quiet until hovered.
 5. **Never punish a big artist.** High-degree artists get paged, sampled or grouped.
-6. **Works on touch.** One-finger pan, pinch zoom, tap to focus.
+6. **Works on touch.** Pinch zoom, tap to focus.
 7. **Deliberate transitions.** Camera moves and new-node reveals should feel steady; the old
    tree dissolves rather than snapping away.
 8. **Accessible by keyboard.** Pan, zoom, focus and drawer navigation must all be reachable.
@@ -103,7 +105,6 @@ legible, and never try to render the full 5,000-artist graph at once.
 
 | Action | Desktop | Touch |
 |---|---|---|
-| Pan | drag anywhere on the background | one-finger drag |
 | Zoom | wheel / trackpad pinch | two-finger pinch |
 | Focus an artist | click a card | tap a card |
 | Open details | click/focus a card; drawer on demand | tap a card; bottom sheet |
@@ -112,8 +113,8 @@ legible, and never try to render the full 5,000-artist graph at once.
 
 Rules:
 
-- Dragging always pans the map; it never moves a card or changes focus.
-- Clicking a card focuses that artist; a click that follows a pan is suppressed.
+- There is no drag-panning on this branch; the camera moves only on focus, zoom or recenter.
+- Clicking a card focuses that artist.
 - Clamp zoom to a sensible range (proposal: `0.55`–`2.5`).
 - Pan/zoom use CSS transforms on a world wrapper, updated imperatively per animation frame,
   not React state per pointer move.

@@ -2,14 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-} from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Alert, Breadcrumb, Button, Drawer, FloatButton, Input, List, Spin, Tag } from "antd";
 import { exploreNeighborhoodAction, resolveArtistAction } from "@/app/actions";
 import Logo from "./Logo";
@@ -329,15 +322,6 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
   const animRef = useRef<number | null>(null);
   const transitionTimerRef = useRef<number | null>(null);
   const focusRequestRef = useRef(0);
-  const suppressClickUntil = useRef(0);
-  const dragRef = useRef<{
-    pointerId: number;
-    startX: number;
-    startY: number;
-    camX: number;
-    camY: number;
-    moved: boolean;
-  } | null>(null);
 
   const appliedCamera = useCallback(() => {
     const viewport = viewportRef.current;
@@ -533,39 +517,6 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
     }
   };
 
-  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return;
-    dragRef.current = {
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      camX: cameraRef.current.x,
-      camY: cameraRef.current.y,
-      moved: false,
-    };
-  };
-
-  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const drag = dragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    const dx = event.clientX - drag.startX;
-    const dy = event.clientY - drag.startY;
-    if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
-    cameraRef.current = {
-      ...cameraRef.current,
-      x: drag.camX - dx / cameraRef.current.zoom,
-      y: drag.camY - dy / cameraRef.current.zoom,
-    };
-    appliedCamera();
-  };
-
-  const endDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const drag = dragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    if (drag.moved) suppressClickUntil.current = Date.now() + 250;
-    dragRef.current = null;
-  };
-
   const focusCard = world.nodes[focusId]?.card ?? initial.focus;
   const selectedNeighborhood = neighborhoods[focusId];
   const nodes = Object.values(world.nodes);
@@ -650,17 +601,7 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
       </div>
 
       <main className="relative min-h-0 flex-1 overflow-hidden">
-        <div
-          ref={viewportRef}
-          className="absolute inset-0 cursor-grab touch-none bg-[#08101d] active:cursor-grabbing"
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
-          onPointerLeave={(event) => {
-            if (event.buttons === 0) endDrag(event);
-          }}
-        >
+        <div ref={viewportRef} className="absolute inset-0 bg-[#08101d]">
           <div
             ref={worldRef}
             className="absolute left-0 top-0 origin-top-left will-change-transform"
@@ -758,7 +699,6 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
                   type="button"
                   onClick={(event) => {
                     event.stopPropagation();
-                    if (Date.now() < suppressClickUntil.current) return;
                     focusById(node.id);
                   }}
                   onMouseEnter={() => setHoveredId(node.id)}
@@ -817,7 +757,7 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
         ) : null}
 
         <div className="pointer-events-none absolute bottom-3 left-1/2 z-30 -translate-x-1/2 rounded-none border border-smoke/60 bg-night/70 px-2.5 py-1 font-mono text-[8px] uppercase tracking-[0.16em] text-steel/60">
-          Drag to pan · Scroll to zoom · Click a card to focus
+          Scroll to zoom · Click a card to focus
         </div>
 
         {loading ? (
@@ -932,8 +872,7 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
         </div>
 
         <p className="mt-5 border-t border-smoke pt-3 font-mono text-[8px] uppercase leading-relaxed tracking-[0.12em] text-steel/45">
-          Focus a card on the map to load its neighbours. Drag the background to pan; scroll or
-          pinch to zoom.
+          Focus a card on the map to load its neighbours. Scroll or pinch to zoom.
         </p>
       </Drawer>
     </div>
