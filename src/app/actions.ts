@@ -7,11 +7,20 @@ import {
   revealSolution,
   submitGuess,
 } from "@/server/game";
-import { getExploreBranches, getExploreNeighborhood, resolveArtistQuery } from "@/server/explore";
+import {
+  getExploreArtistPosition,
+  getExploreBranches,
+  getExploreGraphRegion,
+  getExploreNeighborhood,
+  resolveArtistQuery,
+} from "@/server/explore";
 import { currentPlayerStats, readPlayerId, touchPlayer } from "@/server/players";
 import type {
   ArtistLookup,
   ExploreBranch,
+  ExploreGraphBounds,
+  ExploreMapNode,
+  ExploreMapRegion,
   ExploreNeighborhood,
 } from "@/lib/engine/explore-types";
 import type {
@@ -80,4 +89,21 @@ export async function exploreNeighborhoodAction(
   limits?: { ancestorLimit?: number; descendantLimit?: number },
 ): Promise<ExploreNeighborhood> {
   return getExploreNeighborhood(artistId, limits);
+}
+
+export async function exploreGraphRegionAction(
+  bounds: ExploreGraphBounds,
+  detail: boolean,
+): Promise<ExploreMapRegion> {
+  const safeBounds: ExploreGraphBounds = {
+    minX: Number(bounds?.minX),
+    maxX: Number(bounds?.maxX),
+    minY: Number(bounds?.minY),
+    maxY: Number(bounds?.maxY),
+  };
+  return getExploreGraphRegion(safeBounds, Boolean(detail));
+}
+
+export async function exploreLocateAction(artistId: string): Promise<ExploreMapNode | null> {
+  return getExploreArtistPosition(artistId);
 }

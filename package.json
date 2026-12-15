@@ -20,6 +20,7 @@
     "graph:publish": "tsx scripts/publish-graph.ts",
     "graph:score": "tsx scripts/score-obscurity.ts",
     "graph:images": "tsx scripts/fetch-images.ts",
+    "graph:layout": "tsx scripts/layout-explore-graph.ts",
     "graph:enrich": "tsx scripts/enrich-artists.ts",
     "graph:clean-pop-rock": "tsx scripts/fix-pop-rock.ts",
     "graph:members": "tsx scripts/fetch-members.ts",
@@ -40,10 +41,12 @@
     "server-only": "^0.0.1"
   },
   "devDependencies": {
+    "@types/d3-force": "^3.0.10",
     "@types/node": "^24.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "autoprefixer": "^10.4.20",
+    "d3-force": "^3.0.1",
     "drizzle-kit": "^0.31.11",
     "postcss": "^8.4.49",
     "tailwindcss": "3.4.19",

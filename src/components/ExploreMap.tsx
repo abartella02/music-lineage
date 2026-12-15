@@ -2,51 +2,82 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Alert, Breadcrumb, Button, Drawer, FloatButton, Input, List, Spin, Tag } from "antd";
-import { exploreNeighborhoodAction, resolveArtistAction } from "@/app/actions";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
+import { Alert, Button, Drawer, FloatButton, Input, List, Spin, Tag } from "antd";
+import {
+  exploreGraphRegionAction,
+  exploreLocateAction,
+  exploreNeighborhoodAction,
+  resolveArtistAction,
+} from "@/app/actions";
 import Logo from "./Logo";
-import type { ExploreBranch, ExploreCard, ExploreNeighborhood } from "@/lib/engine/explore-types";
+import type {
+  ExploreBranch,
+  ExploreCard,
+  ExploreGraphBounds,
+  ExploreMapInitial,
+  ExploreMapNode,
+  ExploreMapPoint,
+  ExploreMapRegion,
+  ExploreNeighborhood,
+} from "@/lib/engine/explore-types";
 
 type Camera = { x: number; y: number; zoom: number };
 
-type WorldNode = {
-  id: string;
-  card: ExploreCard;
-  /** Centre of the card, in world coordinates. */
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  /** Transition state while a focus change is settling. */
-  phase?: "entering" | "leaving";
-};
-
-type WorldEdge = {
+type LoadedEdge = {
   key: string;
   from: string;
   to: string;
-  relation: ExploreBranch["relation"];
-  phase?: "entering" | "leaving";
 };
 
-type World = {
-  nodes: Record<string, WorldNode>;
-  edges: Record<string, WorldEdge>;
+type LoadedGraph = {
+  nodes: Record<string, ExploreMapNode>;
+  points: Record<string, ExploreMapPoint>;
+  edges: Record<string, LoadedEdge>;
 };
+
+type HighlightEdge = {
+  from: ExploreMapPoint;
+  to: ExploreMapPoint;
+  ancestor: boolean;
+};
+
+type EdgeSegment = {
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
+  hash: number;
+};
+
+function hashEdge(key: string): number {
+  let hash = 2166136261;
+  for (let index = 0; index < key.length; index += 1) {
+    hash ^= key.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  hash ^= hash >>> 13;
+  hash = Math.imul(hash, 1274126177);
+  hash ^= hash >>> 16;
+  return (hash >>> 0) / 4294967295;
+}
 
 const NODE_WIDTH = 190;
 const NODE_HEIGHT = 58;
-const COLUMN_GAP = 300;
-const ROW_GAP = 78;
-const NODE_LIMIT = 8;
-const MIN_ZOOM = 0.55;
-const MAX_ZOOM = 2.5;
-/** Focusing never zooms in past this, so an 8-card column stays in frame. */
-const FOCUS_ZOOM_MAX = 0.82;
-/** How long the previous tree takes to dissolve before it is pruned. */
-const DISSOLVE_MS = 600;
-const DISSOLVE_CLEANUP_MS = 700;
+const MIN_ZOOM = 0.045;
+const MAX_ZOOM = 2.2;
+const DETAIL_ZOOM = 0.6;
+const ZOOM_MARGIN = 1.7;
+const MINIMAP_W = 188;
+const MINIMAP_H = 138;
+const MINIMAP_PAD = 8;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -88,240 +119,335 @@ function NodeAvatar({ card, size = 36 }: { card: ExploreCard; size?: number }) {
   );
 }
 
-function edgeKey(from: string, to: string): string {
-  return `${from}->${to}`;
+function inBounds(
+  point: { x: number; y: number },
+  bounds: ExploreGraphBounds,
+  expand = 0,
+): boolean {
+  const marginX = (bounds.maxX - bounds.minX) * expand;
+  const marginY = (bounds.maxY - bounds.minY) * expand;
+  return (
+    point.x >= bounds.minX - marginX &&
+    point.x <= bounds.maxX + marginX &&
+    point.y >= bounds.minY - marginY &&
+    point.y <= bounds.maxY + marginY
+  );
 }
 
-function edgeFor(focusId: string, branch: ExploreBranch): WorldEdge {
-  const from = branch.relation === "influencedBy" ? branch.card.id : focusId;
-  const to = branch.relation === "influencedBy" ? focusId : branch.card.id;
-  return { key: edgeKey(from, to), from, to, relation: branch.relation };
+function coversBounds(outer: ExploreGraphBounds, inner: ExploreGraphBounds): boolean {
+  return (
+    outer.minX <= inner.minX &&
+    outer.maxX >= inner.maxX &&
+    outer.minY <= inner.minY &&
+    outer.maxY >= inner.maxY
+  );
 }
 
-/** Push a new card down/up until it no longer overlaps existing cards. */
-function resolveCollision(node: WorldNode, others: WorldNode[]) {
-  for (let pass = 0; pass < 12; pass += 1) {
-    let moved = false;
-    for (const other of others) {
-      if (other.id === node.id) continue;
-      const dx = Math.abs(other.x - node.x);
-      const dy = Math.abs(other.y - node.y);
-      const minX = (other.width + node.width) / 2 + 18;
-      const minY = (other.height + node.height) / 2 + 14;
-      if (dx < minX && dy < minY) {
-        const push = minY - dy;
-        node.y += node.y >= other.y ? push : -push;
-        moved = true;
-      }
-    }
-    if (!moved) break;
+function toLoadedGraph(region: ExploreMapRegion): LoadedGraph {
+  const nodes: Record<string, ExploreMapNode> = {};
+  for (const node of region.nodes) nodes[node.id] = node;
+  const points: Record<string, ExploreMapPoint> = {};
+  for (const point of region.points) points[point.id] = point;
+  const edges: Record<string, LoadedEdge> = {};
+  for (const [fromIndex, toIndex] of region.edges) {
+    const from = region.points[fromIndex];
+    const to = region.points[toIndex];
+    if (!from || !to) continue;
+    const key = `${from.id}->${to.id}`;
+    edges[key] = { key, from: from.id, to: to.id };
   }
+  return { nodes, points, edges };
 }
 
-function buildInitialWorld(initial: ExploreNeighborhood): World {
-  const focusNode: WorldNode = {
-    id: initial.focus.id,
-    card: initial.focus,
-    x: 0,
-    y: 0,
-    width: NODE_WIDTH,
-    height: NODE_HEIGHT,
-  };
-  const nodes: Record<string, WorldNode> = { [focusNode.id]: focusNode };
-  const edges: Record<string, WorldEdge> = {};
-  const all: WorldNode[] = [focusNode];
+/** Merge one paged slice and drop cards/edges that are far behind the camera. */
+function mergeRegion(
+  current: LoadedGraph,
+  region: ExploreMapRegion,
+  bounds: ExploreGraphBounds,
+): LoadedGraph {
+  const nodes: Record<string, ExploreMapNode> = {};
+  for (const node of Object.values(current.nodes)) {
+    if (inBounds(node, bounds, 0.3)) nodes[node.id] = node;
+  }
+  for (const node of region.nodes) nodes[node.id] = node;
 
-  const addSide = (branches: ExploreBranch[], direction: -1 | 1) => {
-    const count = branches.length;
-    branches.forEach((branch, index) => {
-      if (branch.card.id === focusNode.id || nodes[branch.card.id]) return;
-      const node: WorldNode = {
-        id: branch.card.id,
-        card: branch.card,
-        x: focusNode.x + direction * COLUMN_GAP,
-        y: focusNode.y + (index - (count - 1) / 2) * ROW_GAP,
-        width: NODE_WIDTH,
-        height: NODE_HEIGHT,
-      };
-      resolveCollision(node, all);
-      nodes[node.id] = node;
-      all.push(node);
-      const edge = edgeFor(focusNode.id, branch);
-      if (edge.from !== edge.to) edges[edge.key] = edge;
-    });
-  };
+  const points: Record<string, ExploreMapPoint> = { ...current.points };
+  for (const point of region.points) points[point.id] = point;
 
-  addSide(initial.ancestors, -1);
-  addSide(initial.descendants, 1);
-  return { nodes, edges };
-}
-
-/**
- * Build the next focus world.
- *
- * The clicked card becomes the new focus and keeps its world position. Its
- * neighbourhood is placed around it; the previous focus is retained and moved
- * into its new ancestor/descendant slot. Everything else from the previous
- * tree is marked as leaving so it can dissolve.
- */
-function buildFocusWorld(
-  current: World,
-  nextFocus: WorldNode,
-  previousFocusId: string,
-  neighborhood: ExploreNeighborhood,
-): World {
-  const oldNodes = Object.values(current.nodes).filter((node) => node.phase !== "leaving");
-  const oldEdges = Object.values(current.edges).filter((edge) => edge.phase !== "leaving");
-  const oldById = new Map(oldNodes.map((node) => [node.id, node]));
-  const previousFocus = oldById.get(previousFocusId);
-
-  const ancestors = [...neighborhood.ancestors];
-  const descendants = [...neighborhood.descendants];
-
-  if (previousFocus && previousFocus.id !== nextFocus.id) {
-    const inAncestors = ancestors.some((branch) => branch.card.id === previousFocus.id);
-    const inDescendants = descendants.some((branch) => branch.card.id === previousFocus.id);
-    if (!inAncestors && !inDescendants) {
-      const oldEdge = oldEdges.find(
-        (edge) =>
-          (edge.from === previousFocus.id && edge.to === nextFocus.id) ||
-          (edge.from === nextFocus.id && edge.to === previousFocus.id),
-      );
-      if (oldEdge) {
-        if (oldEdge.from === previousFocus.id) {
-          ancestors.push({ card: previousFocus.card, relation: "influencedBy" });
-        } else {
-          descendants.push({ card: previousFocus.card, relation: "influenced" });
-        }
-      }
+  const edges: Record<string, LoadedEdge> = {};
+  for (const edge of Object.values(current.edges)) {
+    const from = points[edge.from];
+    const to = points[edge.to];
+    if (!from || !to) continue;
+    if (inBounds(from, bounds, 0.4) || inBounds(to, bounds, 0.4)) {
+      edges[edge.key] = edge;
     }
   }
-
-  const nextNodes = new Map<string, WorldNode>();
-  const nextEdges = new Map<string, WorldEdge>();
-  nextNodes.set(nextFocus.id, { ...nextFocus, phase: undefined });
-
-  const placeSide = (branches: ExploreBranch[], direction: -1 | 1) => {
-    const count = branches.length;
-    branches.forEach((branch, index) => {
-      if (branch.card.id === nextFocus.id) return;
-      const existing = oldById.get(branch.card.id);
-      const node: WorldNode = existing
-        ? {
-            ...existing,
-            x: nextFocus.x + direction * COLUMN_GAP,
-            y: nextFocus.y + (index - (count - 1) / 2) * ROW_GAP,
-            phase: undefined,
-          }
-        : {
-            id: branch.card.id,
-            card: branch.card,
-            x: nextFocus.x + direction * COLUMN_GAP,
-            y: nextFocus.y + (index - (count - 1) / 2) * ROW_GAP,
-            width: NODE_WIDTH,
-            height: NODE_HEIGHT,
-            phase: "entering",
-          };
-      resolveCollision(node, [nextFocus, ...nextNodes.values()]);
-      nextNodes.set(node.id, node);
-
-      const edge = edgeFor(nextFocus.id, branch);
-      if (edge.from !== edge.to) {
-        const existingEdge = oldEdges.find((item) => item.key === edge.key);
-        nextEdges.set(edge.key, { ...edge, phase: existingEdge ? undefined : "entering" });
-      }
-    });
-  };
-
-  placeSide(ancestors, -1);
-  placeSide(descendants, 1);
-
-  // An older visited node that is not a direct neighbour stays as a context
-  // card, but we do not invent an edge for it.
-  if (
-    previousFocus &&
-    previousFocus.id !== nextFocus.id &&
-    !nextNodes.has(previousFocus.id)
-  ) {
-    const direction = nextFocus.x < previousFocus.x ? 1 : -1;
-    const node: WorldNode = {
-      ...previousFocus,
-      x: nextFocus.x + direction * COLUMN_GAP,
-      y: nextFocus.y,
-      phase: undefined,
-    };
-    resolveCollision(node, [nextFocus, ...nextNodes.values()]);
-    nextNodes.set(node.id, node);
+  for (const [fromIndex, toIndex] of region.edges) {
+    const from = region.points[fromIndex];
+    const to = region.points[toIndex];
+    if (!from || !to) continue;
+    const key = `${from.id}->${to.id}`;
+    edges[key] = { key, from: from.id, to: to.id };
   }
 
-  for (const edge of oldEdges) {
-    if (nextEdges.has(edge.key)) continue;
-    if (nextNodes.has(edge.from) && nextNodes.has(edge.to)) {
-      nextEdges.set(edge.key, { ...edge, phase: undefined });
-    } else {
-      nextEdges.set(edge.key, { ...edge, phase: "leaving" });
-    }
+  const used = new Set<string>(Object.keys(nodes));
+  for (const edge of Object.values(edges)) {
+    used.add(edge.from);
+    used.add(edge.to);
+  }
+  for (const id of Object.keys(points)) {
+    if (!used.has(id)) delete points[id];
   }
 
-  for (const node of oldNodes) {
-    if (!nextNodes.has(node.id)) nextNodes.set(node.id, { ...node, phase: "leaving" });
-  }
+  return { nodes, points, edges };
+}
 
+function minimapMapper(bounds: ExploreGraphBounds) {
+  const bw = Math.max(1, bounds.maxX - bounds.minX);
+  const bh = Math.max(1, bounds.maxY - bounds.minY);
+  const scale = Math.min(
+    (MINIMAP_W - MINIMAP_PAD * 2) / bw,
+    (MINIMAP_H - MINIMAP_PAD * 2) / bh,
+  );
+  const offsetX = (MINIMAP_W - bw * scale) / 2;
+  const offsetY = (MINIMAP_H - bh * scale) / 2;
   return {
-    nodes: Object.fromEntries(nextNodes),
-    edges: Object.fromEntries(nextEdges),
+    scale,
+    toMap: (x: number, y: number) => ({
+      x: offsetX + (x - bounds.minX) * scale,
+      y: offsetY + (y - bounds.minY) * scale,
+    }),
+    toWorld: (mx: number, my: number) => ({
+      x: bounds.minX + (mx - offsetX) / scale,
+      y: bounds.minY + (my - offsetY) / scale,
+    }),
   };
 }
 
-/** Remove everything that finished dissolving and clear the entering markers. */
-function finishTransition(world: World): World {
-  const nodes = Object.values(world.nodes)
-    .filter((node) => node.phase !== "leaving")
-    .map((node) => ({ ...node, phase: undefined }));
-  const nodeMap = Object.fromEntries(nodes.map((node) => [node.id, node]));
-  const edges = Object.values(world.edges)
-    .filter(
-      (edge) =>
-        edge.phase !== "leaving" && nodeMap[edge.from] !== undefined && nodeMap[edge.to] !== undefined,
-    )
-    .map((edge) => ({ ...edge, phase: undefined }));
-  return { nodes: nodeMap, edges: Object.fromEntries(edges.map((edge) => [edge.key, edge])) };
-}
-
-function borderPoint(node: WorldNode, towardX: number, towardY: number) {
-  const dx = towardX - node.x;
-  const dy = towardY - node.y;
-  if (dx === 0 && dy === 0) return { x: node.x, y: node.y };
-  const halfW = node.width / 2;
-  const halfH = node.height / 2;
-  const tx = dx === 0 ? Infinity : halfW / Math.abs(dx);
-  const ty = dy === 0 ? Infinity : halfH / Math.abs(dy);
-  const t = Math.min(tx, ty);
-  return { x: node.x + dx * t, y: node.y + dy * t };
-}
-
-export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }) {
+export default function ExploreMap({ initial }: { initial: ExploreMapInitial }) {
   const router = useRouter();
-  const [world, setWorld] = useState<World>(() => buildInitialWorld(initial));
-  const [focusId, setFocusId] = useState(initial.focus.id);
-  const [visited, setVisited] = useState<Set<string>>(() => new Set([initial.focus.id]));
-  const [trail, setTrail] = useState([{ id: initial.focus.id, name: initial.focus.name }]);
-  const [neighborhoods, setNeighborhoods] = useState<Record<string, ExploreNeighborhood>>({
-    [initial.focus.id]: initial,
-  });
+  const [loaded, setLoaded] = useState<LoadedGraph>(() => toLoadedGraph(initial.region));
+  const [selection, setSelection] = useState<ExploreMapNode>(initial.focus);
+  const [neighborhoods, setNeighborhoods] = useState<Record<string, ExploreNeighborhood>>({});
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [searching, setSearching] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [detailed, setDetailed] = useState(true);
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<HTMLDivElement>(null);
-  const cameraRef = useRef<Camera>({ x: 0, y: 0, zoom: 0.78 });
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const minimapCanvasRef = useRef<HTMLCanvasElement>(null);
+  const minimapBgRef = useRef<HTMLCanvasElement | null>(null);
+  const overviewRef = useRef(initial.overview);
+
+  const cameraRef = useRef<Camera>({
+    x: initial.focus.x,
+    y: initial.focus.y,
+    zoom: 0.78,
+  });
   const initializedRef = useRef(false);
   const animRef = useRef<number | null>(null);
-  const transitionTimerRef = useRef<number | null>(null);
-  const focusRequestRef = useRef(0);
+  const loadTimerRef = useRef<number | null>(null);
+  const regionRequestRef = useRef(0);
+  const lastQueryRef = useRef<{ bounds: ExploreGraphBounds; detail: boolean } | null>(null);
+  const loadedRef = useRef(loaded);
+  const totalEdgesRef = useRef(initial.totals.edges);
+  const edgeListRef = useRef<EdgeSegment[]>([]);
+  const highlightRef = useRef<HighlightEdge[]>([]);
+  const activeIdRef = useRef<string | null>(null);
+  const suppressClickUntil = useRef(0);
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    camX: number;
+    camY: number;
+    moved: boolean;
+  } | null>(null);
+  const minimapDragRef = useRef<number | null>(null);
+
+  const drawScene = useCallback(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const rect = viewport.getBoundingClientRect();
+    const width = rect.width;
+    const height = rect.height;
+    if (width < 1 || height < 1) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cam = cameraRef.current;
+    const zoom = cam.zoom;
+
+    const canvas = canvasRef.current;
+    if (canvas) {
+      const pixelWidth = Math.round(width * dpr);
+      const pixelHeight = Math.round(height * dpr);
+      if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+        canvas.width = pixelWidth;
+        canvas.height = pixelHeight;
+      }
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const edges = edgeListRef.current;
+        const detailedEdge = zoom >= DETAIL_ZOOM;
+        // Low zoom draws a stable, legible sample of the web; zoomed in, the
+        // local slice is small enough to show most of its edges directly.
+        const rate = detailedEdge
+          ? Math.min(1, 1300 / Math.max(1, edges.length))
+          : Math.min(1, 2600 / Math.max(1, totalEdgesRef.current));
+        if (edges.length) {
+          ctx.save();
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.strokeStyle = detailedEdge
+            ? "rgba(155, 185, 210, 0.24)"
+            : "rgba(155, 185, 210, 0.4)";
+          ctx.lineWidth = 0.9;
+          ctx.lineCap = "round";
+          const originX = width / 2 - cam.x * zoom;
+          const originY = height / 2 - cam.y * zoom;
+          for (const edge of edges) {
+            if (rate < 1 && edge.hash >= rate) continue;
+            const ax = originX + edge.ax * zoom;
+            const ay = originY + edge.ay * zoom;
+            const bx = originX + edge.bx * zoom;
+            const by = originY + edge.by * zoom;
+            if (
+              (ax < -40 && bx < -40) ||
+              (ax > width + 40 && bx > width + 40) ||
+              (ay < -40 && by < -40) ||
+              (ay > height + 40 && by > height + 40)
+            ) {
+              continue;
+            }
+            ctx.beginPath();
+            ctx.moveTo(ax, ay);
+            ctx.lineTo(bx, by);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        ctx.save();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        for (const edge of highlightRef.current) {
+          const ax = width / 2 + (edge.from.x - cam.x) * zoom;
+          const ay = height / 2 + (edge.from.y - cam.y) * zoom;
+          const bx = width / 2 + (edge.to.x - cam.x) * zoom;
+          const by = height / 2 + (edge.to.y - cam.y) * zoom;
+          if (
+            Math.max(ax, bx) < -120 ||
+            Math.min(ax, bx) > width + 120 ||
+            Math.max(ay, by) < -120 ||
+            Math.min(ay, by) > height + 120
+          ) {
+            continue;
+          }
+          const color = edge.ancestor
+            ? "rgba(245, 165, 36, 0.72)"
+            : "rgba(56, 214, 208, 0.72)";
+          ctx.strokeStyle = color;
+          ctx.fillStyle = color;
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash(edge.ancestor ? [5, 5] : []);
+          ctx.beginPath();
+          ctx.moveTo(ax, ay);
+          ctx.lineTo(bx, by);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          const angle = Math.atan2(by - ay, bx - ax);
+          const size = 7;
+          ctx.beginPath();
+          ctx.moveTo(bx, by);
+          ctx.lineTo(
+            bx - Math.cos(angle - 0.45) * size,
+            by - Math.sin(angle - 0.45) * size,
+          );
+          ctx.lineTo(
+            bx - Math.cos(angle + 0.45) * size,
+            by - Math.sin(angle + 0.45) * size,
+          );
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+
+        if (zoom < DETAIL_ZOOM) {
+          const graph = loadedRef.current;
+          const points = Object.values(graph.points);
+          ctx.save();
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          if (points.length) {
+            const radius = clamp(1.2 + zoom * 3, 1.4, 3.4);
+            ctx.beginPath();
+            for (const point of points) {
+              const sx = width / 2 + (point.x - cam.x) * zoom;
+              const sy = height / 2 + (point.y - cam.y) * zoom;
+              if (sx < -8 || sx > width + 8 || sy < -8 || sy > height + 8) continue;
+              ctx.moveTo(sx + radius, sy);
+              ctx.arc(sx, sy, radius, 0, Math.PI * 2);
+            }
+            ctx.fillStyle = "rgba(170, 200, 220, 0.55)";
+            ctx.fill();
+          }
+          const activeId = activeIdRef.current;
+          const active = activeId ? graph.points[activeId] : undefined;
+          if (active) {
+            const sx = width / 2 + (active.x - cam.x) * zoom;
+            const sy = height / 2 + (active.y - cam.y) * zoom;
+            if (sx >= -10 && sx <= width + 10 && sy >= -10 && sy <= height + 10) {
+              const radius = clamp(1.2 + zoom * 3, 1.4, 3.4) + 2;
+              ctx.beginPath();
+              ctx.arc(sx, sy, radius, 0, Math.PI * 2);
+              ctx.fillStyle = "#38d6d0";
+              ctx.fill();
+            }
+          }
+          ctx.restore();
+        }
+      }
+    }
+
+    const minimap = minimapCanvasRef.current;
+    if (minimap) {
+      const minimapDpr = Math.min(window.devicePixelRatio || 1, 2);
+      const pixelW = Math.round(MINIMAP_W * minimapDpr);
+      const pixelH = Math.round(MINIMAP_H * minimapDpr);
+      if (minimap.width !== pixelW || minimap.height !== pixelH) {
+        minimap.width = pixelW;
+        minimap.height = pixelH;
+      }
+      const mm = minimap.getContext("2d");
+      if (mm) {
+        mm.setTransform(1, 0, 0, 1, 0, 0);
+        mm.clearRect(0, 0, minimap.width, minimap.height);
+        mm.setTransform(minimapDpr, 0, 0, minimapDpr, 0, 0);
+        const bg = minimapBgRef.current;
+        if (bg) mm.drawImage(bg, 0, 0, MINIMAP_W, MINIMAP_H);
+        const mapper = minimapMapper(overviewRef.current.bounds);
+        const halfWorldW = width / (2 * zoom);
+        const halfWorldH = height / (2 * zoom);
+        const topLeft = mapper.toMap(cam.x - halfWorldW, cam.y - halfWorldH);
+        const bottomRight = mapper.toMap(cam.x + halfWorldW, cam.y + halfWorldH);
+        const rx = Math.max(2, topLeft.x);
+        const ry = Math.max(2, topLeft.y);
+        const rw = Math.min(MINIMAP_W - 2, bottomRight.x) - rx;
+        const rh = Math.min(MINIMAP_H - 2, bottomRight.y) - ry;
+        if (rw > 0 && rh > 0) {
+          mm.fillStyle = "rgba(56, 214, 208, 0.09)";
+          mm.strokeStyle = "rgba(56, 214, 208, 0.9)";
+          mm.lineWidth = 1;
+          mm.fillRect(rx, ry, rw, rh);
+          mm.strokeRect(rx + 0.5, ry + 0.5, rw - 1, rh - 1);
+        }
+      }
+    }
+  }, []);
 
   const appliedCamera = useCallback(() => {
     const viewport = viewportRef.current;
@@ -332,21 +458,76 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
     worldElement.style.transform = `translate3d(${width / 2 - x * zoom}px, ${
       height / 2 - y * zoom
     }px, 0) scale(${zoom})`;
+    drawScene();
+  }, [drawScene]);
+
+  const loadRegion = useCallback(async () => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const rect = viewport.getBoundingClientRect();
+    if (rect.width < 2 || rect.height < 2) return;
+    const cam = cameraRef.current;
+    const detail = cam.zoom >= DETAIL_ZOOM;
+    const halfW = rect.width / (2 * cam.zoom);
+    const halfH = rect.height / (2 * cam.zoom);
+    const bounds: ExploreGraphBounds = {
+      minX: cam.x - halfW * ZOOM_MARGIN,
+      maxX: cam.x + halfW * ZOOM_MARGIN,
+      minY: cam.y - halfH * ZOOM_MARGIN,
+      maxY: cam.y + halfH * ZOOM_MARGIN,
+    };
+    const last = lastQueryRef.current;
+    if (last && last.detail === detail) {
+      const visible: ExploreGraphBounds = {
+        minX: cam.x - halfW * 1.08,
+        maxX: cam.x + halfW * 1.08,
+        minY: cam.y - halfH * 1.08,
+        maxY: cam.y + halfH * 1.08,
+      };
+      if (coversBounds(last.bounds, visible)) return;
+    }
+    const requestId = ++regionRequestRef.current;
+    setLoading(true);
+    try {
+      const region = await exploreGraphRegionAction(bounds, detail);
+      if (regionRequestRef.current !== requestId) return;
+      lastQueryRef.current = { bounds, detail };
+      setLoaded((current) => mergeRegion(current, region, bounds));
+    } catch {
+      if (regionRequestRef.current === requestId) {
+        setMessage("Could not load this part of the map.");
+      }
+    } finally {
+      if (regionRequestRef.current === requestId) setLoading(false);
+    }
   }, []);
+
+  const scheduleRegionLoad = useCallback(
+    (delay = 140) => {
+      if (loadTimerRef.current !== null) window.clearTimeout(loadTimerRef.current);
+      loadTimerRef.current = window.setTimeout(() => {
+        loadTimerRef.current = null;
+        void loadRegion();
+      }, delay);
+    },
+    [loadRegion],
+  );
 
   const animateCameraTo = useCallback(
     (x: number, y: number, zoom?: number) => {
       if (animRef.current !== null) cancelAnimationFrame(animRef.current);
       const start = { ...cameraRef.current };
       const target = { x, y, zoom: zoom ?? start.zoom };
+      setDetailed(target.zoom >= DETAIL_ZOOM);
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (reduceMotion) {
         cameraRef.current = target;
         appliedCamera();
+        scheduleRegionLoad(0);
         return;
       }
       const started = performance.now();
-      const duration = 300;
+      const duration = 360;
       const step = (now: number) => {
         const t = Math.min(1, (now - started) / duration);
         const eased = 1 - (1 - t) ** 3;
@@ -356,36 +537,47 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
           zoom: start.zoom + (target.zoom - start.zoom) * eased,
         };
         appliedCamera();
-        if (t < 1) animRef.current = requestAnimationFrame(step);
-        else animRef.current = null;
+        if (t < 1) {
+          animRef.current = requestAnimationFrame(step);
+        } else {
+          animRef.current = null;
+          scheduleRegionLoad(0);
+        }
       };
       animRef.current = requestAnimationFrame(step);
     },
-    [appliedCamera],
+    [appliedCamera, scheduleRegionLoad],
   );
 
   useLayoutEffect(() => {
-    appliedCamera();
     const viewport = viewportRef.current;
     if (!viewport) return;
     const measure = () => {
       if (!initializedRef.current) {
-        cameraRef.current.zoom = viewport.clientWidth < 720 ? 0.62 : 0.78;
+        cameraRef.current = {
+          x: initial.focus.x,
+          y: initial.focus.y,
+          zoom: viewport.clientWidth < 720 ? 0.56 : 0.78,
+        };
         initializedRef.current = true;
       }
       appliedCamera();
+      scheduleRegionLoad(140);
     };
     measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(viewport);
-    return () => observer.disconnect();
-  }, [appliedCamera]);
+    scheduleRegionLoad(0);
+    let observer: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(measure);
+      observer.observe(viewport);
+    }
+    return () => observer?.disconnect();
+  }, [appliedCamera, scheduleRegionLoad, initial.focus.x, initial.focus.y]);
 
   useEffect(() => {
     return () => {
       if (animRef.current !== null) cancelAnimationFrame(animRef.current);
-      if (transitionTimerRef.current !== null) window.clearTimeout(transitionTimerRef.current);
+      if (loadTimerRef.current !== null) window.clearTimeout(loadTimerRef.current);
     };
   }, []);
 
@@ -410,86 +602,166 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
         y: worldY - (pointerY - rect.height / 2) / nextZoom,
         zoom: nextZoom,
       };
+      setDetailed(nextZoom >= DETAIL_ZOOM);
       appliedCamera();
+      scheduleRegionLoad(150);
     };
     viewport.addEventListener("wheel", onWheel, { passive: false });
     return () => viewport.removeEventListener("wheel", onWheel);
-  }, [appliedCamera]);
+  }, [appliedCamera, scheduleRegionLoad]);
+
+  useEffect(() => {
+    const onMove = (event: PointerEvent) => {
+      const drag = dragRef.current;
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      const dx = event.clientX - drag.startX;
+      const dy = event.clientY - drag.startY;
+      if (!drag.moved) {
+        if (Math.hypot(dx, dy) < 4) return;
+        drag.moved = true;
+        if (animRef.current !== null) {
+          cancelAnimationFrame(animRef.current);
+          animRef.current = null;
+        }
+      }
+      cameraRef.current = {
+        ...cameraRef.current,
+        x: drag.camX - dx / cameraRef.current.zoom,
+        y: drag.camY - dy / cameraRef.current.zoom,
+      };
+      appliedCamera();
+    };
+    const onUp = (event: PointerEvent) => {
+      const drag = dragRef.current;
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      dragRef.current = null;
+      if (drag.moved) {
+        suppressClickUntil.current = Date.now() + 250;
+        scheduleRegionLoad(0);
+      }
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+  }, [appliedCamera, scheduleRegionLoad]);
+
+  useEffect(() => {
+    loadedRef.current = loaded;
+    const segments: EdgeSegment[] = [];
+    for (const edge of Object.values(loaded.edges)) {
+      const from = loaded.points[edge.from];
+      const to = loaded.points[edge.to];
+      if (!from || !to) continue;
+      segments.push({
+        ax: from.x,
+        ay: from.y,
+        bx: to.x,
+        by: to.y,
+        hash: hashEdge(edge.key),
+      });
+    }
+    edgeListRef.current = segments;
+    drawScene();
+  }, [loaded, drawScene]);
+
+  useEffect(() => {
+    activeIdRef.current = hoveredId ?? selection.id;
+    const highlights: HighlightEdge[] = [];
+    if (hoveredId) {
+      for (const edge of Object.values(loaded.edges)) {
+        if (edge.from !== hoveredId && edge.to !== hoveredId) continue;
+        const from = loaded.points[edge.from];
+        const to = loaded.points[edge.to];
+        if (!from || !to) continue;
+        highlights.push({ from, to, ancestor: edge.to === hoveredId });
+      }
+    }
+    highlightRef.current = highlights;
+    drawScene();
+  }, [hoveredId, selection.id, loaded, drawScene]);
+
+  useEffect(() => {
+    const overview = overviewRef.current;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const bg = document.createElement("canvas");
+    bg.width = Math.round(MINIMAP_W * dpr);
+    bg.height = Math.round(MINIMAP_H * dpr);
+    const ctx = bg.getContext("2d");
+    if (ctx) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const mapper = minimapMapper(overview.bounds);
+      ctx.fillStyle = "rgba(160, 190, 210, 0.55)";
+      const dot = 1.1;
+      for (const [x, y] of overview.points) {
+        const mapped = mapper.toMap(x, y);
+        ctx.fillRect(mapped.x - dot / 2, mapped.y - dot / 2, dot, dot);
+      }
+    }
+    minimapBgRef.current = bg;
+    drawScene();
+  }, [drawScene]);
+
+  useEffect(() => {
+    const id = selection.id;
+    if (neighborhoods[id]) return;
+    let cancelled = false;
+    exploreNeighborhoodAction(id, { ancestorLimit: 8, descendantLimit: 8 })
+      .then((neighborhood) => {
+        if (cancelled) return;
+        setNeighborhoods((current) =>
+          current[id] ? current : { ...current, [id]: neighborhood },
+        );
+      })
+      .catch(() => {
+        // The drawer simply stays empty if neighbourhood details fail to load.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selection.id, neighborhoods]);
 
   const zoomBy = (factor: number) => {
     const camera = cameraRef.current;
-    cameraRef.current = {
-      ...camera,
-      zoom: clamp(camera.zoom * factor, MIN_ZOOM, MAX_ZOOM),
-    };
+    const nextZoom = clamp(camera.zoom * factor, MIN_ZOOM, MAX_ZOOM);
+    cameraRef.current = { ...camera, zoom: nextZoom };
+    setDetailed(nextZoom >= DETAIL_ZOOM);
     appliedCamera();
+    scheduleRegionLoad(140);
   };
 
-  const focusById = (id: string, openDetails = false) => {
-    const node = world.nodes[id];
-    if (!node || node.phase === "leaving") {
-      if (!node) router.push(`/explore?artist=${encodeURIComponent(id)}`);
-      return;
-    }
-    const previousFocusId = focusId;
-    if (id === previousFocusId) {
-      animateCameraTo(node.x, node.y);
-      if (openDetails) setDetailsOpen(true);
-      return;
-    }
-
-    setFocusId(id);
-    setVisited((current) => new Set(current).add(id));
-    setTrail((current) => {
-      // Navigating back to an earlier step trims the trail to that point.
-      const index = current.findIndex((step) => step.id === id);
-      if (index >= 0) return current.slice(0, index + 1);
-      return [...current, { id, name: node.card.name }].slice(-8);
-    });
+  const selectNode = (node: ExploreMapNode, openDetails = true) => {
+    setSelection(node);
     if (openDetails) setDetailsOpen(true);
-    animateCameraTo(
-      node.x,
-      node.y,
-      Math.min(cameraRef.current.zoom, FOCUS_ZOOM_MAX),
-    );
+  };
 
-    const requestId = ++focusRequestRef.current;
-    const transition = (neighborhood: ExploreNeighborhood) => {
-      if (focusRequestRef.current !== requestId) return;
-      setWorld((current) => buildFocusWorld(current, node, previousFocusId, neighborhood));
-      setNeighborhoods((current) => ({ ...current, [id]: neighborhood }));
-      if (transitionTimerRef.current !== null) window.clearTimeout(transitionTimerRef.current);
-      transitionTimerRef.current = window.setTimeout(() => {
-        transitionTimerRef.current = null;
-        setWorld((current) => finishTransition(current));
-      }, DISSOLVE_CLEANUP_MS);
-    };
-
-    const cached = neighborhoods[id];
-    if (cached) {
-      transition(cached);
+  const travelTo = async (id: string, openDetails = true) => {
+    let node: ExploreMapNode | undefined = loadedRef.current.nodes[id];
+    if (!node) {
+      try {
+        node = (await exploreLocateAction(id)) ?? undefined;
+      } catch {
+        node = undefined;
+      }
+    }
+    if (!node) {
+      router.push(`/explore?artist=${encodeURIComponent(id)}`);
       return;
     }
-
-    setLoading(true);
-    exploreNeighborhoodAction(id, {
-      ancestorLimit: NODE_LIMIT,
-      descendantLimit: NODE_LIMIT,
-    })
-      .then(transition)
-      .catch(() => {
-        if (focusRequestRef.current === requestId) {
-          setMessage("Could not load this neighbourhood.");
-        }
-      })
-      .finally(() => {
-        if (focusRequestRef.current === requestId) setLoading(false);
-      });
+    selectNode(node, openDetails);
+    const targetZoom = Math.min(
+      Math.max(cameraRef.current.zoom, 0.72),
+      DETAIL_ZOOM + 0.4,
+    );
+    animateCameraTo(node.x, node.y, targetZoom);
   };
 
   const recenter = () => {
-    const node = world.nodes[focusId];
-    if (node) animateCameraTo(node.x, node.y);
+    animateCameraTo(selection.x, selection.y);
   };
 
   const handleSearch = async (value: string) => {
@@ -498,11 +770,7 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
     try {
       const result = await resolveArtistAction(value);
       if (result.status === "found") {
-        if (world.nodes[result.id]) {
-          focusById(result.id, true);
-        } else {
-          router.push(`/explore?artist=${encodeURIComponent(result.id)}`);
-        }
+        await travelTo(result.id, true);
       } else {
         setMessage(
           result.suggestions.length
@@ -517,11 +785,60 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
     }
   };
 
-  const focusCard = world.nodes[focusId]?.card ?? initial.focus;
-  const selectedNeighborhood = neighborhoods[focusId];
-  const nodes = Object.values(world.nodes);
-  const edges = Object.values(world.edges);
-  const activeNodeId = hoveredId ?? focusId;
+  const onViewportPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      camX: cameraRef.current.x,
+      camY: cameraRef.current.y,
+      moved: false,
+    };
+  };
+
+  const jumpFromMinimap = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    const canvas = minimapCanvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const localX = clamp(((event.clientX - rect.left) / rect.width) * MINIMAP_W, 0, MINIMAP_W);
+    const localY = clamp(((event.clientY - rect.top) / rect.height) * MINIMAP_H, 0, MINIMAP_H);
+    const mapper = minimapMapper(overviewRef.current.bounds);
+    const world = mapper.toWorld(localX, localY);
+    cameraRef.current = { ...cameraRef.current, x: world.x, y: world.y };
+    appliedCamera();
+  };
+
+  const onMinimapPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.button !== 0) return;
+    minimapDragRef.current = event.pointerId;
+    jumpFromMinimap(event);
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Some synthetic or touch pointers cannot be captured; dragging still works.
+    }
+  };
+
+  const onMinimapPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (minimapDragRef.current !== event.pointerId) return;
+    jumpFromMinimap(event);
+  };
+
+  const endMinimapDrag = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (minimapDragRef.current !== event.pointerId) return;
+    minimapDragRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    scheduleRegionLoad(0);
+  };
+
+  const selectedNeighborhood = neighborhoods[selection.id];
+  const displayedNodes = detailed ? Object.values(loaded.nodes) : [];
+  const focusCard = selection.card;
 
   return (
     <div className="flex h-screen flex-col overflow-hidden">
@@ -583,123 +900,34 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
         >
           Recenter
         </Button>
-        <div className="ml-auto min-w-0 max-w-[55%] overflow-x-auto whitespace-nowrap [&_.ant-breadcrumb-list]:!flex-nowrap">
-          <Breadcrumb
-            items={trail.map((step) => ({
-              title: (
-                <button
-                  type="button"
-                  onClick={() => focusById(step.id)}
-                  className="font-mono text-[8px] uppercase tracking-[0.14em] text-steel/70 transition hover:text-bone"
-                >
-                  {step.name}
-                </button>
-              ),
-            }))}
-          />
-        </div>
+        <span className="ml-auto font-mono text-[8px] uppercase tracking-[0.16em] text-steel/60">
+          {initial.totals.artists.toLocaleString()} artists ·{" "}
+          {initial.totals.edges.toLocaleString()} links
+        </span>
       </div>
 
       <main className="relative min-h-0 flex-1 overflow-hidden">
-        <div ref={viewportRef} className="absolute inset-0 bg-[#08101d]">
-          <div
-            ref={worldRef}
-            className="absolute left-0 top-0 origin-top-left will-change-transform"
-          >
-            <svg
-              className="pointer-events-none absolute left-0 top-0 overflow-visible"
-              width={1}
-              height={1}
-              aria-hidden="true"
-            >
-              <defs>
-                <marker
-                  id="map-arrow-ancestor"
-                  viewBox="0 0 10 10"
-                  refX="8"
-                  refY="5"
-                  markerWidth="7"
-                  markerHeight="7"
-                  orient="auto"
-                  markerUnits="userSpaceOnUse"
-                >
-                  <path d="M 0 0 L 9 5 L 0 10 Z" fill="#f5a524" />
-                </marker>
-                <marker
-                  id="map-arrow-descendant"
-                  viewBox="0 0 10 10"
-                  refX="8"
-                  refY="5"
-                  markerWidth="7"
-                  markerHeight="7"
-                  orient="auto"
-                  markerUnits="userSpaceOnUse"
-                >
-                  <path d="M 0 0 L 9 5 L 0 10 Z" fill="#38d6d0" />
-                </marker>
-              </defs>
-              {edges.map((edge) => {
-                const from = world.nodes[edge.from];
-                const to = world.nodes[edge.to];
-                if (!from || !to) return null;
-                const active =
-                  edge.from === activeNodeId || edge.to === activeNodeId;
-                const ancestor = edge.relation === "influencedBy";
-                const dx = to.x - from.x;
-                const dy = to.y - from.y;
-                const length = Math.hypot(dx, dy) || 1;
-                const bend =
-                  Math.min(44, Math.max(10, length * 0.06)) *
-                  (edge.from < edge.to ? 1 : -1);
-                const controlX = (from.x + to.x) / 2 - (dy / length) * bend;
-                const controlY = (from.y + to.y) / 2 + (dx / length) * bend;
-                const source = borderPoint(from, controlX, controlY);
-                const sink = borderPoint(to, controlX, controlY);
-                const leaving = edge.phase === "leaving";
-                const entering = edge.phase === "entering";
-                return (
-                  <g
-                    key={edge.key}
-                    className={entering ? "map-edge-entering" : undefined}
-                    style={{
-                      opacity: leaving ? 0 : 1,
-                      transition: `opacity ${DISSOLVE_MS}ms ease`,
-                    }}
-                  >
-                    <path
-                      d={`M ${source.x} ${source.y} Q ${controlX} ${controlY} ${sink.x} ${sink.y}`}
-                      fill="none"
-                      stroke={
-                        active
-                          ? ancestor
-                            ? "rgba(245,165,36,0.82)"
-                            : "rgba(56,214,208,0.82)"
-                          : ancestor
-                            ? "rgba(245,165,36,0.24)"
-                            : "rgba(56,214,208,0.22)"
-                      }
-                      strokeWidth={active ? 1.6 : 1}
-                      strokeDasharray={ancestor ? "5 5" : undefined}
-                      strokeLinecap="round"
-                      markerEnd={`url(#map-arrow-${ancestor ? "ancestor" : "descendant"})`}
-                    />
-                  </g>
-                );
-              })}
-            </svg>
-
-            {nodes.map((node) => {
-              const isFocus = node.id === focusId;
-              const isVisited = visited.has(node.id);
-              const leaving = node.phase === "leaving";
-              const entering = node.phase === "entering" && !leaving;
+        <div
+          ref={viewportRef}
+          className="absolute inset-0 touch-none select-none overflow-hidden bg-[#08101d] active:cursor-grabbing cursor-grab"
+          onPointerDown={onViewportPointerDown}
+        >
+          <canvas
+            ref={canvasRef}
+            className="pointer-events-none absolute inset-0 h-full w-full"
+            aria-hidden="true"
+          />
+          <div ref={worldRef} className="absolute left-0 top-0 origin-top-left will-change-transform">
+            {displayedNodes.map((node) => {
+              const isSelected = node.id === selection.id;
               return (
                 <button
                   key={node.id}
                   type="button"
                   onClick={(event) => {
                     event.stopPropagation();
-                    focusById(node.id);
+                    if (Date.now() < suppressClickUntil.current) return;
+                    selectNode(node, true);
                   }}
                   onMouseEnter={() => setHoveredId(node.id)}
                   onMouseLeave={() => setHoveredId(null)}
@@ -708,24 +936,15 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
                     node.card.era ? ` · ${node.card.era}` : ""
                   }`}
                   className={`absolute flex items-center gap-2 border px-2 py-1.5 text-left shadow-card outline-none focus-visible:ring-2 focus-visible:ring-cyan/60 ${
-                    leaving ? "pointer-events-none" : ""
-                  } ${entering ? "map-node-entering" : ""} ${
-                    isFocus
+                    isSelected
                       ? "border-cyan bg-cyan/[0.08] shadow-[0_0_28px_rgba(56,214,208,0.2)]"
-                      : isVisited
-                        ? "border-cyan/40 bg-coal/95 hover:border-cyan/70"
-                        : "border-smoke bg-coal/95 hover:border-steel/70"
+                      : "border-smoke bg-coal/95 hover:border-steel/70"
                   }`}
                   style={{
-                    left: node.x - node.width / 2,
-                    top: node.y - node.height / 2,
-                    width: node.width,
-                    minHeight: node.height,
-                    opacity: leaving ? 0 : 1,
-                    transform: leaving ? "scale(0.96)" : undefined,
-                    transition: leaving
-                      ? `opacity ${DISSOLVE_MS}ms ease, transform ${DISSOLVE_MS}ms ease`
-                      : "left 500ms ease, top 500ms ease, opacity 300ms ease, border-color 200ms ease, background-color 200ms ease",
+                    left: node.x - NODE_WIDTH / 2,
+                    top: node.y - NODE_HEIGHT / 2,
+                    width: NODE_WIDTH,
+                    minHeight: NODE_HEIGHT,
                   }}
                 >
                   <NodeAvatar card={node.card} />
@@ -757,7 +976,7 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
         ) : null}
 
         <div className="pointer-events-none absolute bottom-3 left-1/2 z-30 -translate-x-1/2 rounded-none border border-smoke/60 bg-night/70 px-2.5 py-1 font-mono text-[8px] uppercase tracking-[0.16em] text-steel/60">
-          Scroll to zoom · Click a card to focus
+          Drag to pan · Scroll to zoom · Click a card for details
         </div>
 
         {loading ? (
@@ -768,6 +987,18 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
             </span>
           </div>
         ) : null}
+
+        <canvas
+          ref={minimapCanvasRef}
+          title="Overview — click or drag to move"
+          onPointerDown={onMinimapPointerDown}
+          onPointerMove={onMinimapPointerMove}
+          onPointerUp={endMinimapDrag}
+          onPointerCancel={endMinimapDrag}
+          className="absolute bottom-[178px] right-6 z-20 hidden cursor-crosshair touch-none border border-smoke/70 bg-night/80 sm:block"
+          style={{ width: MINIMAP_W, height: MINIMAP_H }}
+          aria-label="Map overview"
+        />
 
         <FloatButton.Group shape="square" style={{ right: 24, bottom: 24 }}>
           <FloatButton
@@ -781,7 +1012,7 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
             onClick={() => zoomBy(1 / 1.2)}
           />
           <FloatButton
-            tooltip="Recenter"
+            tooltip="Recenter on selected artist"
             type="primary"
             icon={<span className="font-mono text-sm">◎</span>}
             onClick={recenter}
@@ -833,13 +1064,13 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
             {
               key: "ancestors" as const,
               label: "Ancestors",
-              list: selectedNeighborhood?.ancestors ?? [],
+              list: selectedNeighborhood?.ancestors ?? ([] as ExploreBranch[]),
               total: selectedNeighborhood?.ancestorTotal ?? 0,
             },
             {
               key: "descendants" as const,
               label: "Descendants",
-              list: selectedNeighborhood?.descendants ?? [],
+              list: selectedNeighborhood?.descendants ?? ([] as ExploreBranch[]),
               total: selectedNeighborhood?.descendantTotal ?? 0,
             },
           ].map(({ key, label, list, total }) => (
@@ -856,7 +1087,7 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
                   <List.Item className="!px-0 !py-1">
                     <button
                       type="button"
-                      onClick={() => focusById(branch.card.id)}
+                      onClick={() => void travelTo(branch.card.id)}
                       className="flex w-full items-center gap-1.5 text-left"
                     >
                       <NodeAvatar card={branch.card} size={24} />
@@ -872,7 +1103,8 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
         </div>
 
         <p className="mt-5 border-t border-smoke pt-3 font-mono text-[8px] uppercase leading-relaxed tracking-[0.12em] text-steel/45">
-          Focus a card on the map to load its neighbours. Scroll or pinch to zoom.
+          Drag the background to pan the web; scroll or pinch to zoom. Click a card to inspect
+          it; search or the overview jumps anywhere in the graph.
         </p>
       </Drawer>
     </div>

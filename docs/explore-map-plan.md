@@ -16,6 +16,29 @@ Last updated: 2026-12-11
   earlier focus cards remain in the world.
 - Layout: **deterministic radial/tree slots + one-shot collision pass** (confirmed).
 
+## Whole-graph panning experiment (`feat/explore-pannable-graph`)
+
+The focus-driven branch above left panning with nowhere to go. This branch flips the model:
+the whole published graph is laid out once and panning through it is the main way to travel.
+
+- `scripts/layout-explore-graph.ts` (`npm run graph:layout`) runs a deterministic force layout
+  on the 4,999 published artists and 48,219 edges, then snaps each artist to the nearest free
+  card slot plus a small hash jitter. Output: `src/data/explore-graph-layout.json`. Every card
+  has a fixed world position and cards never overlap.
+- `src/server/explore-layout.ts` indexes those positions with a spatial grid, so the server can
+  page slices of the web on demand. `exploreGraphRegionAction(bounds, detail)` returns cards
+  for the viewport bounds when zoomed in, or just the coordinate table and edges for overview
+  zoom. The client never paints the entire graph as DOM cards.
+- `ExploreMap` pans by dragging the background (pointer events, touch-safe) and zooms around
+  the cursor. Edges and overview dots render on a canvas; zoomed-in cards render as HTML.
+  Edge drawing samples a stable subset at low zoom so the web stays legible instead of filling
+  solid.
+- Clicking a card selects it and opens the details drawer without moving the camera. Search and
+  drawer links move the camera to that artist's fixed position. A minimap in the bottom-right
+  shows the whole web and the current viewport, and can be clicked or dragged to pan.
+- Details drawer still loads the selected artist's ancestors/descendants through the existing
+  bounded neighbourhood API.
+
 ## 1. Goal
 
 Turn the Explore page from a recentered radial view into a navigable influence map:

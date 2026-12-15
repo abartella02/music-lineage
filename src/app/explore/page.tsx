@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import ExploreMap from "@/components/ExploreMap";
-import { getExploreNeighborhood } from "@/server/explore";
+import { getExploreMapInitial } from "@/server/explore";
 
 export const dynamic = "force-dynamic";
 
@@ -16,9 +16,6 @@ export default async function ExplorePage({
 }) {
   const params = await searchParams;
   const requested = Array.isArray(params.artist) ? params.artist[0] : params.artist;
-  const neighborhood = await getExploreNeighborhood(requested, {
-    ancestorLimit: 8,
-    descendantLimit: 8,
-  });
-  return <ExploreMap key={neighborhood.focus.id} initial={neighborhood} />;
+  const initial = await getExploreMapInitial(requested);
+  return <ExploreMap key={initial.focus.id} initial={initial} />;
 }

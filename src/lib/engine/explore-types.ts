@@ -50,5 +50,53 @@ export type ExploreView = {
 
 /** Result of resolving a typed artist name from the explorer search box. */
 export type ArtistLookup =
-  | { status: "found"; id: string; name: string }
+  | { status: "found"; id: string; name: string; x?: number; y?: number }
   | { status: "unknown"; suggestions: { id: string; name: string }[] };
+
+/** World-space rectangle used to page the whole-graph map. */
+export type ExploreGraphBounds = {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+};
+
+export type ExploreMapNode = {
+  id: string;
+  /** Centre of the card, in world coordinates. */
+  x: number;
+  y: number;
+  card: ExploreCard;
+};
+
+export type ExploreMapPoint = {
+  id: string;
+  x: number;
+  y: number;
+};
+
+/**
+ * One paged slice of the global map. `points` is the coordinate table for all
+ * edge endpoints in the slice, and `edges` are pairs of indexes into it
+ * (`from` -> `to`). `nodes` only carries full cards for the bounds, and only
+ * when the client asked for detail; at overview zoom the points are enough.
+ */
+export type ExploreMapRegion = {
+  nodes: ExploreMapNode[];
+  points: ExploreMapPoint[];
+  edges: [number, number][];
+  totalNodes: number;
+  truncated: boolean;
+};
+
+export type ExploreMapOverview = {
+  bounds: ExploreGraphBounds;
+  points: [number, number][];
+};
+
+export type ExploreMapInitial = {
+  focus: ExploreMapNode;
+  region: ExploreMapRegion;
+  overview: ExploreMapOverview;
+  totals: { artists: number; edges: number };
+};
