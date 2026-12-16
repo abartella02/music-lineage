@@ -66,6 +66,8 @@ export type ExploreMapNode = {
   /** Centre of the card, in world coordinates. */
   x: number;
   y: number;
+  /** Influence-driven size multiplier (1 = base card). */
+  scale: number;
   card: ExploreCard;
 };
 
@@ -73,6 +75,7 @@ export type ExploreMapPoint = {
   id: string;
   x: number;
   y: number;
+  scale: number;
 };
 
 /**
@@ -91,7 +94,8 @@ export type ExploreMapRegion = {
 
 export type ExploreMapOverview = {
   bounds: ExploreGraphBounds;
-  points: [number, number][];
+  /** [x, y, scale] for every artist, used for the minimap silhouette. */
+  points: [number, number, number][];
 };
 
 export type ExploreMapInitial = {

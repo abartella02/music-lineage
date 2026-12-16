@@ -20,35 +20,38 @@ import { queryGraph } from "../src/db/queries";
 /**
  * Precompute a deterministic, constellation-style layout for the Explore map.
  *
+ * Influential artists get much bigger cards, so a hub has real perimeter for its
+ * ancestors/descendants to ring around it. Steps:
  * 1. Louvain groups the published graph into scenes/communities.
- * 2. Each community gets its own small force layout, snapped to non-overlapping
- *    card slots so its stars stay readable.
- * 3. Community boxes are arranged with a force layout + separation pass, leaving
- *    dark space between constellations.
+ * 2. Each scene gets a force layout where node radius scales with influence and
+ *    link distance is the sum of the two card radii, so neighbours sit just
+ *    outside a hub's perimeter. A rectangle separation pass removes overlaps.
+ * 3. Scene boxes are arranged with dark space between constellations.
  *
  * Output: src/data/explore-graph-layout.json  (npm run graph:layout)
  */
 
 const OUTPUT = join(process.cwd(), "src", "data", "explore-graph-layout.json");
 
-// Keep in sync with the card size in ExploreMap.
-const CARD_W = 190;
-const CARD_H = 58;
-const GAP_X = 54;
-const GAP_Y = 30;
-const CELL_W = CARD_W + GAP_X;
-const CELL_H = CARD_H + GAP_Y;
-const COMMUNITY_GAP = 360;
+// Keep in sync with the base card size in ExploreMap.
+const BASE_W = 190;
+const BASE_H = 58;
+const CARD_GAP = 20;
+const COMMUNITY_GAP = 420;
 
-const LOCAL_TICKS = 140;
+const LOCAL_TICKS = 220;
 const ARRANGE_TICKS = 260;
 const RESOLUTION = 2.2;
+const SEPARATION_PASSES = 60;
 
 type LayNode = SimulationNodeDatum & {
   id: string;
   name: string;
   degree: number;
   fame: number;
+  scale: number;
+  w: number;
+  h: number;
 };
 
 type LayLink = SimulationLinkDatum<LayNode>;
@@ -76,76 +79,61 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-function hashUnit(value: string, salt: number): number {
-  let hash = 2166136261 ^ salt;
-  for (let index = 0; index < value.length; index += 1) {
-    hash ^= value.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
-  }
-  hash ^= hash >>> 13;
-  hash = Math.imul(hash, 1274126177);
-  hash ^= hash >>> 16;
-  return (hash >>> 0) / 4294967295;
+/** Influence -> card size. Hubs grow ~sqrt(degree) so they gain perimeter. */
+function scaleFor(degree: number): number {
+  return Math.min(3.2, Math.max(0.66, 0.66 + Math.sqrt(degree) * 0.17));
 }
 
-/** Snap force positions to the nearest free card slot, centred on the origin. */
-function assignSlots(nodes: LayNode[], cols: number, rows: number): void {
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (const node of nodes) {
-    minX = Math.min(minX, node.x ?? 0);
-    maxX = Math.max(maxX, node.x ?? 0);
-    minY = Math.min(minY, node.y ?? 0);
-    maxY = Math.max(maxY, node.y ?? 0);
-  }
-  const spanX = Math.max(1, maxX - minX);
-  const spanY = Math.max(1, maxY - minY);
-  const order = [...nodes].sort(
-    (a, b) =>
-      b.degree - a.degree ||
-      b.fame - a.fame ||
-      a.name.localeCompare(b.name) ||
-      a.id.localeCompare(b.id),
-  );
-  const occupied = new Uint8Array(cols * rows);
-  const maxRing = Math.max(cols, rows);
-  for (const node of order) {
-    const fx = ((node.x! - minX) / spanX) * (cols - 1);
-    const fy = ((node.y! - minY) / spanY) * (rows - 1);
-    let bestSlot = -1;
-    let bestDist = Infinity;
-    const baseX = Math.round(fx);
-    const baseY = Math.round(fy);
-    for (let ring = 0; ring <= maxRing; ring += 1) {
-      if (ring > 0 && (ring - 1) * Math.min(CELL_W, CELL_H) > bestDist) break;
-      for (let ox = -ring; ox <= ring; ox += 1) {
-        for (let oy = -ring; oy <= ring; oy += 1) {
-          if (ring > 0 && Math.max(Math.abs(ox), Math.abs(oy)) !== ring) continue;
-          const gx = baseX + ox;
-          const gy = baseY + oy;
-          if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) continue;
-          const slot = gy * cols + gx;
-          if (occupied[slot]) continue;
-          const dx = (gx - fx) * CELL_W;
-          const dy = (gy - fy) * CELL_H;
-          const dist = dx * dx + dy * dy;
-          if (dist < bestDist) {
-            bestDist = dist;
-            bestSlot = slot;
+function halfDiagonal(node: LayNode): number {
+  return Math.hypot(node.w, node.h) / 2;
+}
+
+/** Push overlapping cards apart, moving small cards more than hubs. */
+function separateCards(nodes: LayNode[]): void {
+  const cell = 760;
+  for (let pass = 0; pass < SEPARATION_PASSES; pass += 1) {
+    const grid = new Map<string, LayNode[]>();
+    for (const node of nodes) {
+      const key = `${Math.floor((node.x ?? 0) / cell)},${Math.floor((node.y ?? 0) / cell)}`;
+      const bucket = grid.get(key);
+      if (bucket) bucket.push(node);
+      else grid.set(key, [node]);
+    }
+    let moved = 0;
+    for (const node of nodes) {
+      const gx = Math.floor((node.x ?? 0) / cell);
+      const gy = Math.floor((node.y ?? 0) / cell);
+      for (let ox = -1; ox <= 1; ox += 1) {
+        for (let oy = -1; oy <= 1; oy += 1) {
+          const bucket = grid.get(`${gx + ox},${gy + oy}`);
+          if (!bucket) continue;
+          for (const other of bucket) {
+            if (other === node) continue;
+            const dx = (other.x ?? 0) - (node.x ?? 0);
+            const dy = (other.y ?? 0) - (node.y ?? 0);
+            const needX = (node.w + other.w) / 2 + CARD_GAP;
+            const needY = (node.h + other.h) / 2 + CARD_GAP;
+            const overlapX = needX - Math.abs(dx);
+            const overlapY = needY - Math.abs(dy);
+            if (overlapX <= 0 || overlapY <= 0) continue;
+            const wNode = 1 / node.scale;
+            const wOther = 1 / other.scale;
+            const total = wNode + wOther;
+            if (overlapX < overlapY) {
+              const push = overlapX * Math.sign(dx || 1);
+              node.x = (node.x ?? 0) - push * (wNode / total);
+              other.x = (other.x ?? 0) + push * (wOther / total);
+            } else {
+              const push = overlapY * Math.sign(dy || 1);
+              node.y = (node.y ?? 0) - push * (wNode / total);
+              other.y = (other.y ?? 0) + push * (wOther / total);
+            }
+            moved += 1;
           }
         }
       }
     }
-    if (bestSlot < 0) throw new Error(`grid ran out of slots for ${node.id}`);
-    occupied[bestSlot] = 1;
-    const gx = bestSlot % cols;
-    const gy = Math.floor(bestSlot / cols);
-    const jitterX = (hashUnit(node.id, 17) - 0.5) * (GAP_X - 8);
-    const jitterY = (hashUnit(node.id, 91) - 0.5) * (GAP_Y - 8);
-    node.x = Math.round((gx - (cols - 1) / 2) * CELL_W + jitterX);
-    node.y = Math.round((gy - (rows - 1) / 2) * CELL_H + jitterY);
+    if (moved === 0) break;
   }
 }
 
@@ -154,17 +142,15 @@ function layoutCommunity(
   internalEdges: Array<{ from: string; to: string }>,
 ): { width: number; height: number } {
   const count = members.length;
-  const cols = Math.max(1, Math.round(Math.sqrt((count * CELL_H) / CELL_W)));
-  const rows = Math.max(1, Math.ceil(count / cols));
   if (count === 1) {
     members[0].x = 0;
     members[0].y = 0;
-    return { width: CELL_W, height: CELL_H };
+    return { width: members[0].w + CARD_GAP * 2, height: members[0].h + CARD_GAP * 2 };
   }
 
   const byId = new Map(members.map((node) => [node.id, node]));
   const golden = Math.PI * (3 - Math.sqrt(5));
-  const seedRadius = 24 * Math.sqrt(count) + 40;
+  const seedRadius = 34 * Math.sqrt(count) + 80;
   members.forEach((node, index) => {
     const radius = seedRadius * Math.sqrt((index + 0.5) / count);
     const angle = index * golden;
@@ -180,26 +166,52 @@ function layoutCommunity(
       "link",
       forceLink<LayNode, LayLink>(links)
         .id((node) => node.id)
-        .distance(46)
+        .distance((link) => {
+          const source = link.source as LayNode;
+          const target = link.target as LayNode;
+          return halfDiagonal(source) + halfDiagonal(target) + 30;
+        })
         .strength((link) => {
           const source = link.source as LayNode;
           const target = link.target as LayNode;
           return Math.min(1, 3 / Math.max(1, Math.min(source.degree, target.degree)));
         }),
     )
-    .force("charge", forceManyBody<LayNode>().strength(-1.4).distanceMax(700))
-    .force("collide", forceCollide<LayNode>(28).iterations(1))
+    .force(
+      "charge",
+      forceManyBody<LayNode>()
+        .strength((node) => -2.4 * (node as LayNode).scale)
+        .distanceMax(1600),
+    )
+    .force(
+      "collide",
+      forceCollide<LayNode>((node) => halfDiagonal(node) + 16)
+        .iterations(2)
+        .strength(1),
+    )
     .alphaDecay(1 - Math.pow(0.001, 1 / LOCAL_TICKS))
     .stop();
   simulation.tick(LOCAL_TICKS);
 
-  assignSlots(members, cols, rows);
-  return { width: cols * CELL_W, height: rows * CELL_H };
+  separateCards(members);
+
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const node of members) {
+    minX = Math.min(minX, (node.x ?? 0) - node.w / 2);
+    maxX = Math.max(maxX, (node.x ?? 0) + node.w / 2);
+    minY = Math.min(minY, (node.y ?? 0) - node.h / 2);
+    maxY = Math.max(maxY, (node.y ?? 0) + node.h / 2);
+  }
+  return {
+    width: maxX - minX + CARD_GAP * 2,
+    height: maxY - minY + CARD_GAP * 2,
+  };
 }
 
 function separateBoxes(communities: Community[]): void {
-  const minX = CELL_W + COMMUNITY_GAP;
-  const minY = CELL_H + COMMUNITY_GAP;
   for (let pass = 0; pass < 60; pass += 1) {
     let moved = 0;
     for (let i = 0; i < communities.length; i += 1) {
@@ -262,11 +274,16 @@ async function main() {
   const groups = new Map<number, LayNode[]>();
   for (const artist of graph.artists) {
     const key = partition[artist.id] ?? 0;
+    const d = degree.get(artist.id) ?? 0;
+    const scale = scaleFor(d);
     const node: LayNode = {
       id: artist.id,
       name: artist.name,
-      degree: degree.get(artist.id) ?? 0,
+      degree: d,
       fame: artist.fame ?? 0,
+      scale,
+      w: BASE_W * scale,
+      h: BASE_H * scale,
       x: 0,
       y: 0,
     };
@@ -300,8 +317,6 @@ async function main() {
     });
   }
 
-  // Arrange community boxes: cross-scene links pull related constellations
-  // together, collision keeps dark space between them.
   const crossWeights = new Map<string, number>();
   for (const edge of edges) {
     const a = communityOf.get(edge.from)!;
@@ -313,7 +328,7 @@ async function main() {
   const byKey = new Map(communities.map((community) => [community.key, community]));
   const arrangeNodes = communities.map((community, index) => {
     const angle = index * Math.PI * (3 - Math.sqrt(5));
-    const radius = 900 * Math.sqrt(index + 1);
+    const radius = 1100 * Math.sqrt(index + 1);
     return Object.assign(community, {
       x: Math.cos(angle) * radius,
       y: Math.sin(angle) * radius,
@@ -321,11 +336,7 @@ async function main() {
   });
   const arrangeLinks = [...crossWeights.entries()].map(([key, weight]) => {
     const [a, b] = key.split("|").map(Number);
-    return {
-      source: byKey.get(a)!,
-      target: byKey.get(b)!,
-      weight,
-    };
+    return { source: byKey.get(a)!, target: byKey.get(b)!, weight };
   });
   const maxWeight = Math.max(1, ...crossWeights.values());
   const arrangeSim = forceSimulation(arrangeNodes)
@@ -335,11 +346,11 @@ async function main() {
         .distance((link: any) => {
           const a = link.source as Community;
           const b = link.target as Community;
-          return a.radius + b.radius + 260;
+          return a.radius + b.radius + 300;
         })
         .strength((link: any) => Math.min(0.5, 0.08 + (link.weight / maxWeight) * 0.4)),
     )
-    .force("charge", forceManyBody().strength(-260).distanceMax(9000))
+    .force("charge", forceManyBody().strength(-300).distanceMax(11000))
     .force(
       "collide",
       forceCollide((node: any) => (node as Community).radius)
@@ -369,48 +380,31 @@ async function main() {
   let maxX = -Infinity;
   let maxY = -Infinity;
   for (const node of allNodes) {
-    minX = Math.min(minX, node.x!);
-    maxX = Math.max(maxX, node.x!);
-    minY = Math.min(minY, node.y!);
-    maxY = Math.max(maxY, node.y!);
-  }
-
-  let internalTotal = 0;
-  let internalCount = 0;
-  let crossTotal = 0;
-  let crossCount = 0;
-  const pos = new Map(allNodes.map((node) => [node.id, node]));
-  for (const edge of edges) {
-    const a = pos.get(edge.from)!;
-    const b = pos.get(edge.to)!;
-    const length = Math.hypot(a.x! - b.x!, a.y! - b.y!);
-    if (communityOf.get(edge.from) === communityOf.get(edge.to)) {
-      internalTotal += length;
-      internalCount += 1;
-    } else {
-      crossTotal += length;
-      crossCount += 1;
-    }
+    minX = Math.min(minX, node.x! - node.w / 2);
+    maxX = Math.max(maxX, node.x! + node.w / 2);
+    minY = Math.min(minY, node.y! - node.h / 2);
+    maxY = Math.max(maxY, node.y! + node.h / 2);
   }
 
   const payload = {
-    version: 2,
+    version: 3,
     generator: "scripts/layout-explore-graph.ts",
     bounds: { minX, minY, maxX, maxY },
-    nodes: allNodes.map((node) => ({ id: node.id, x: node.x!, y: node.y! })),
+    nodes: allNodes.map((node) => ({
+      id: node.id,
+      x: node.x!,
+      y: node.y!,
+      scale: Number(node.scale.toFixed(3)),
+    })),
   };
   writeFileSync(OUTPUT, JSON.stringify(payload));
+  const biggest = [...allNodes].sort((a, b) => b.degree - a.degree).slice(0, 6);
   console.log(
-    `communities=${communities.length} largest=${communities
-      .slice(0, 5)
-      .map((c) => c.nodes.length)
-      .join(",")}`,
+    `communities=${communities.length}; biggest cards: ${biggest
+      .map((n) => `${n.name}(${n.degree},x${n.scale.toFixed(2)})`)
+      .join(", ")}`,
   );
-  console.log(
-    `bounds ${maxX - minX}x${maxY - minY}; internal avg edge=${(
-      internalTotal / Math.max(1, internalCount)
-    ).toFixed(0)}; cross avg edge=${(crossTotal / Math.max(1, crossCount)).toFixed(0)}`,
-  );
+  console.log(`bounds ${maxX - minX}x${maxY - minY}`);
   console.log(`wrote ${OUTPUT} (${(JSON.stringify(payload).length / 1024).toFixed(0)} KB)`);
   await closeDb();
 }

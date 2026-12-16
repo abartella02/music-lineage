@@ -22,10 +22,12 @@ The focus-driven branch above left panning with nowhere to go. This branch flips
 the whole published graph is laid out once and panning through it is the main way to travel.
 
 - `scripts/layout-explore-graph.ts` (`npm run graph:layout`) groups the published graph into
-  scenes with Louvain, lays out each scene locally, snaps its artists to non-overlapping card
-  slots, then arranges the scene boxes with dark space between them. Output:
-  `src/data/explore-graph-layout.json`. The result reads as separate constellations rather than
-  one tangled web.
+  scenes with Louvain. **Influential artists get much bigger cards** (size grows ~sqrt(degree)),
+  so a hub has real perimeter; link distance is the sum of the two card radii, which rings a
+  hub's ancestors/descendants just outside it. A separation pass removes overlaps, then scene
+  boxes are arranged with dark space between them. Output: `src/data/explore-graph-layout.json`
+  (each node carries `x`, `y` and a `scale`). The result reads as separate constellations with
+  bright hub stars rather than one tangled web of equal cards.
 - `src/server/explore-layout.ts` indexes those positions with a spatial grid, so the server can
   page slices of the web on demand. `exploreGraphRegionAction(bounds, detail)` returns cards
   for the viewport bounds when zoomed in, or just the coordinate table and edges for overview

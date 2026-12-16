@@ -360,9 +360,9 @@ export async function getExploreGraphRegion(
   const pointFor = (id: string): number => {
     const existing = pointIndex.get(id);
     if (existing !== undefined) return existing;
-    const position = getLayoutPosition(id) ?? { x: 0, y: 0 };
+    const position = getLayoutPosition(id) ?? { x: 0, y: 0, scale: 1 };
     const indexInRegion = points.length;
-    points.push({ id, x: position.x, y: position.y });
+    points.push({ id, x: position.x, y: position.y, scale: position.scale });
     pointIndex.set(id, indexInRegion);
     return indexInRegion;
   };
@@ -378,6 +378,7 @@ export async function getExploreGraphRegion(
         id,
         x: position.x,
         y: position.y,
+        scale: position.scale,
         card: toCard(artist, adjacency),
       });
     }
@@ -418,7 +419,7 @@ export async function getExploreMapInitial(artistId?: string): Promise<ExploreMa
       (artist.fame ?? 0) > (best.fame ?? 0) ? artist : best,
     );
   const focusArtist = requested ?? fallback;
-  const position = getLayoutPosition(focusArtist.id) ?? { x: 0, y: 0 };
+  const position = getLayoutPosition(focusArtist.id) ?? { x: 0, y: 0, scale: 1 };
   const bounds: ExploreGraphBounds = {
     minX: position.x - INITIAL_HALF_WIDTH,
     maxX: position.x + INITIAL_HALF_WIDTH,
@@ -430,6 +431,7 @@ export async function getExploreMapInitial(artistId?: string): Promise<ExploreMa
     id: focusArtist.id,
     x: position.x,
     y: position.y,
+    scale: position.scale,
     card: toCard(focusArtist, adjacency),
   };
   return {
@@ -450,6 +452,7 @@ export async function getExploreArtistPosition(artistId: string): Promise<Explor
     id: artist.id,
     x: position.x,
     y: position.y,
+    scale: position.scale,
     card: toCard(artist, adjacency),
   };
 }

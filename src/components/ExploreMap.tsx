@@ -396,7 +396,7 @@ export default function ExploreMap({ initial }: { initial: ExploreMapInitial }) 
           ctx.save();
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           if (points.length) {
-            const dotRadius = clamp(1.2 + zoom * 3, 1.4, 3.4);
+            const baseDot = clamp(1.2 + zoom * 3, 1.4, 3.4);
             const fadeBand = renderRadius * 0.18;
             for (const point of points) {
               const dist = Math.hypot(point.x - cam.x, point.y - cam.y);
@@ -405,6 +405,7 @@ export default function ExploreMap({ initial }: { initial: ExploreMapInitial }) 
               if (fade <= 0.02) continue;
               const sx = width / 2 + (point.x - cam.x) * zoom;
               const sy = height / 2 + (point.y - cam.y) * zoom;
+              const dotRadius = baseDot * (0.55 + (point.scale ?? 1) * 0.45);
               ctx.globalAlpha = 0.55 * fade;
               ctx.beginPath();
               ctx.arc(sx, sy, dotRadius, 0, Math.PI * 2);
@@ -420,7 +421,8 @@ export default function ExploreMap({ initial }: { initial: ExploreMapInitial }) 
             if (dist <= renderRadius) {
               const sx = width / 2 + (active.x - cam.x) * zoom;
               const sy = height / 2 + (active.y - cam.y) * zoom;
-              const dotRadius = clamp(1.2 + zoom * 3, 1.4, 3.4) + 2;
+              const dotRadius =
+                clamp(1.2 + zoom * 3, 1.4, 3.4) * (0.55 + (active.scale ?? 1) * 0.45) + 2;
               ctx.beginPath();
               ctx.arc(sx, sy, dotRadius, 0, Math.PI * 2);
               ctx.fillStyle = "#38d6d0";
@@ -441,8 +443,10 @@ export default function ExploreMap({ initial }: { initial: ExploreMapInitial }) 
         const x = Number(el.dataset.x);
         const y = Number(el.dataset.y);
         if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+        const scale = Number(el.dataset.scale) || 1;
+        const halfDiag = Math.hypot(NODE_WIDTH * scale, NODE_HEIGHT * scale) / 2;
         const dist = Math.hypot(x - cam.x, y - cam.y);
-        const opacity = clamp((cardRadius + 60 - dist) / fadeBand, 0, 1);
+        const opacity = clamp((cardRadius + halfDiag - dist) / fadeBand, 0, 1);
         el.style.opacity = String(opacity);
         el.style.pointerEvents = opacity > 0.08 ? "auto" : "none";
       }
@@ -732,9 +736,9 @@ export default function ExploreMap({ initial }: { initial: ExploreMapInitial }) 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const mapper = minimapMapper(overview.bounds);
       ctx.fillStyle = "rgba(160, 190, 210, 0.55)";
-      const dot = 1.1;
-      for (const [x, y] of overview.points) {
+      for (const [x, y, scale] of overview.points) {
         const mapped = mapper.toMap(x, y);
+        const dot = 0.8 + (scale ?? 1) * 0.5;
         ctx.fillRect(mapped.x - dot / 2, mapped.y - dot / 2, dot, dot);
       }
     }
@@ -971,12 +975,16 @@ export default function ExploreMap({ initial }: { initial: ExploreMapInitial }) 
           <div ref={worldRef} className="absolute left-0 top-0 origin-top-left will-change-transform">
             {displayedNodes.map((node) => {
               const isSelected = node.id === selection.id;
+              const scale = node.scale ?? 1;
+              const cardW = NODE_WIDTH * scale;
+              const cardH = NODE_HEIGHT * scale;
               return (
                 <button
                   key={node.id}
                   type="button"
                   data-x={node.x}
                   data-y={node.y}
+                  data-scale={scale}
                   onClick={(event) => {
                     event.stopPropagation();
                     if (Date.now() < suppressClickUntil.current) return;
@@ -988,24 +996,32 @@ export default function ExploreMap({ initial }: { initial: ExploreMapInitial }) 
                   title={`${node.card.name}${
                     node.card.era ? ` · ${node.card.era}` : ""
                   }`}
-                  className={`absolute flex items-center gap-2 border px-2 py-1.5 text-left shadow-card outline-none focus-visible:ring-2 focus-visible:ring-cyan/60 ${
+                  className={`absolute flex items-center border text-left shadow-card outline-none focus-visible:ring-2 focus-visible:ring-cyan/60 ${
                     isSelected
                       ? "border-cyan bg-cyan/[0.08] shadow-[0_0_28px_rgba(56,214,208,0.2)]"
                       : "border-smoke bg-coal/95 hover:border-steel/70"
                   }`}
                   style={{
-                    left: node.x - NODE_WIDTH / 2,
-                    top: node.y - NODE_HEIGHT / 2,
-                    width: NODE_WIDTH,
-                    minHeight: NODE_HEIGHT,
+                    left: node.x - cardW / 2,
+                    top: node.y - cardH / 2,
+                    width: cardW,
+                    minHeight: cardH,
+                    padding: `${6 * scale}px ${8 * scale}px`,
+                    gap: `${8 * scale}px`,
                   }}
                 >
-                  <NodeAvatar card={node.card} />
+                  <NodeAvatar card={node.card} size={Math.round(36 * scale)} />
                   <span className="min-w-0">
-                    <span className="block truncate font-display text-[12px] uppercase leading-tight tracking-[0.04em] text-bone">
+                    <span
+                      className="block truncate font-display uppercase leading-tight tracking-[0.04em] text-bone"
+                      style={{ fontSize: 12 * scale }}
+                    >
                       {node.card.name}
                     </span>
-                    <span className="mt-0.5 block truncate font-mono text-[7px] uppercase tracking-[0.1em] text-steel/70">
+                    <span
+                      className="mt-0.5 block truncate font-mono uppercase tracking-[0.1em] text-steel/70"
+                      style={{ fontSize: 7 * scale }}
+                    >
                       {[node.card.era, node.card.genres.slice(0, 2).join(" / ")]
                         .filter(Boolean)
                         .join(" · ") || node.card.bucketLabel}

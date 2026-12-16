@@ -3,6 +3,9 @@ import "server-only";
 import layout from "@/data/explore-graph-layout.json";
 import type { ExploreGraphBounds, ExploreMapOverview } from "@/lib/engine/explore-types";
 
+type LayoutNode = { id: string; x: number; y: number; scale?: number };
+const layoutNodes = layout.nodes as LayoutNode[];
+
 /**
  * Static spatial index over the precomputed whole-graph layout.
  *
@@ -11,7 +14,7 @@ import type { ExploreGraphBounds, ExploreMapOverview } from "@/lib/engine/explor
  * explorer can page in only the slice of the web it is looking at.
  */
 
-export type LayoutPosition = { x: number; y: number };
+export type LayoutPosition = { x: number; y: number; scale: number };
 
 const GRID_CELL = 900;
 
@@ -25,8 +28,8 @@ function cellKey(cx: number, cy: number): string {
   return `${cx},${cy}`;
 }
 
-for (const node of layout.nodes) {
-  const position = { x: node.x, y: node.y };
+for (const node of layoutNodes) {
+  const position = { x: node.x, y: node.y, scale: node.scale ?? 1 };
   positions.set(node.id, position);
   const cx = Math.floor(node.x / GRID_CELL);
   const cy = Math.floor(node.y / GRID_CELL);
@@ -61,7 +64,9 @@ export function getLayoutOverview(): ExploreMapOverview {
   if (cachedOverview) return cachedOverview;
   cachedOverview = {
     bounds: getLayoutBounds(),
-    points: layout.nodes.map((node): [number, number] => [node.x, node.y]),
+    points: layoutNodes.map(
+      (node): [number, number, number] => [node.x, node.y, node.scale ?? 1],
+    ),
   };
   return cachedOverview;
 }
