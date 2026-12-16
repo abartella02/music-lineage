@@ -71,10 +71,14 @@ function hashEdge(key: string): number {
 
 const NODE_WIDTH = 190;
 const NODE_HEIGHT = 58;
-const MIN_ZOOM = 0.045;
+const MIN_ZOOM = 0.03;
 const MAX_ZOOM = 2.2;
 const DETAIL_ZOOM = 0.6;
-const ZOOM_MARGIN = 1.7;
+/** Only the constellation around the camera centre is rendered. */
+const RENDER_RADIUS_MIN = 700;
+const RENDER_RADIUS_MAX = 3000;
+const RENDER_RADIUS_FACTOR = 1.12;
+const RENDER_RADIUS_PADDING = 1.16;
 const MINIMAP_W = 188;
 const MINIMAP_H = 138;
 const MINIMAP_PAD = 8;
@@ -203,6 +207,15 @@ function mergeRegion(
   return { nodes, points, edges };
 }
 
+function renderRadiusFor(width: number, height: number, zoom: number): number {
+  const halfDiagonal = Math.hypot(width / (2 * zoom), height / (2 * zoom));
+  return clamp(
+    halfDiagonal * RENDER_RADIUS_FACTOR,
+    RENDER_RADIUS_MIN,
+    RENDER_RADIUS_MAX,
+  );
+}
+
 function minimapMapper(bounds: ExploreGraphBounds) {
   const bw = Math.max(1, bounds.maxX - bounds.minX);
   const bh = Math.max(1, bounds.maxY - bounds.minY);
@@ -255,7 +268,6 @@ export default function ExploreMap({ initial }: { initial: ExploreMapInitial }) 
   const regionRequestRef = useRef(0);
   const lastQueryRef = useRef<{ bounds: ExploreGraphBounds; detail: boolean } | null>(null);
   const loadedRef = useRef(loaded);
-  const totalEdgesRef = useRef(initial.totals.edges);
   const edgeListRef = useRef<EdgeSegment[]>([]);
   const highlightRef = useRef<HighlightEdge[]>([]);
   const activeIdRef = useRef<string | null>(null);
@@ -296,46 +308,47 @@ export default function ExploreMap({ initial }: { initial: ExploreMapInitial }) 
 
         const edges = edgeListRef.current;
         const detailedEdge = zoom >= DETAIL_ZOOM;
-        // Low zoom draws a stable, legible sample of the web; zoomed in, the
-        // local slice is small enough to show most of its edges directly.
-        const rate = detailedEdge
-          ? Math.min(1, 1300 / Math.max(1, edges.length))
-          : Math.min(1, 2600 / Math.max(1, totalEdgesRef.current));
+        const renderRadius = renderRadiusFor(width, height, zoom);
+        const rate = Math.min(1, 800 / Math.max(1, edges.length));
         if (edges.length) {
           ctx.save();
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           ctx.strokeStyle = detailedEdge
-            ? "rgba(155, 185, 210, 0.24)"
-            : "rgba(155, 185, 210, 0.4)";
+            ? "rgba(155, 185, 210, 0.26)"
+            : "rgba(155, 185, 210, 0.42)";
           ctx.lineWidth = 0.9;
           ctx.lineCap = "round";
           const originX = width / 2 - cam.x * zoom;
           const originY = height / 2 - cam.y * zoom;
+          const fadeBand = renderRadius * 0.18;
           for (const edge of edges) {
             if (rate < 1 && edge.hash >= rate) continue;
+            const distA = Math.hypot(edge.ax - cam.x, edge.ay - cam.y);
+            const distB = Math.hypot(edge.bx - cam.x, edge.by - cam.y);
+            const maxDist = Math.max(distA, distB);
+            if (maxDist > renderRadius) continue;
+            const fade = clamp((renderRadius - maxDist) / fadeBand, 0, 1);
+            if (fade <= 0.02) continue;
             const ax = originX + edge.ax * zoom;
             const ay = originY + edge.ay * zoom;
             const bx = originX + edge.bx * zoom;
             const by = originY + edge.by * zoom;
-            if (
-              (ax < -40 && bx < -40) ||
-              (ax > width + 40 && bx > width + 40) ||
-              (ay < -40 && by < -40) ||
-              (ay > height + 40 && by > height + 40)
-            ) {
-              continue;
-            }
+            ctx.globalAlpha = fade;
             ctx.beginPath();
             ctx.moveTo(ax, ay);
             ctx.lineTo(bx, by);
             ctx.stroke();
           }
+          ctx.globalAlpha = 1;
           ctx.restore();
         }
 
         ctx.save();
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         for (const edge of highlightRef.current) {
+          const distA = Math.hypot(edge.from.x - cam.x, edge.from.y - cam.y);
+          const distB = Math.hypot(edge.to.x - cam.x, edge.to.y - cam.y);
+          if (Math.max(distA, distB) > renderRadius) continue;
           const ax = width / 2 + (edge.from.x - cam.x) * zoom;
           const ay = height / 2 + (edge.from.y - cam.y) * zoom;
           const bx = width / 2 + (edge.to.x - cam.x) * zoom;
@@ -383,33 +396,55 @@ export default function ExploreMap({ initial }: { initial: ExploreMapInitial }) 
           ctx.save();
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           if (points.length) {
-            const radius = clamp(1.2 + zoom * 3, 1.4, 3.4);
-            ctx.beginPath();
+            const dotRadius = clamp(1.2 + zoom * 3, 1.4, 3.4);
+            const fadeBand = renderRadius * 0.18;
             for (const point of points) {
+              const dist = Math.hypot(point.x - cam.x, point.y - cam.y);
+              if (dist > renderRadius) continue;
+              const fade = clamp((renderRadius - dist) / fadeBand, 0, 1);
+              if (fade <= 0.02) continue;
               const sx = width / 2 + (point.x - cam.x) * zoom;
               const sy = height / 2 + (point.y - cam.y) * zoom;
-              if (sx < -8 || sx > width + 8 || sy < -8 || sy > height + 8) continue;
-              ctx.moveTo(sx + radius, sy);
-              ctx.arc(sx, sy, radius, 0, Math.PI * 2);
+              ctx.globalAlpha = 0.55 * fade;
+              ctx.beginPath();
+              ctx.arc(sx, sy, dotRadius, 0, Math.PI * 2);
+              ctx.fillStyle = "rgba(170, 200, 220, 1)";
+              ctx.fill();
             }
-            ctx.fillStyle = "rgba(170, 200, 220, 0.55)";
-            ctx.fill();
+            ctx.globalAlpha = 1;
           }
           const activeId = activeIdRef.current;
           const active = activeId ? graph.points[activeId] : undefined;
           if (active) {
-            const sx = width / 2 + (active.x - cam.x) * zoom;
-            const sy = height / 2 + (active.y - cam.y) * zoom;
-            if (sx >= -10 && sx <= width + 10 && sy >= -10 && sy <= height + 10) {
-              const radius = clamp(1.2 + zoom * 3, 1.4, 3.4) + 2;
+            const dist = Math.hypot(active.x - cam.x, active.y - cam.y);
+            if (dist <= renderRadius) {
+              const sx = width / 2 + (active.x - cam.x) * zoom;
+              const sy = height / 2 + (active.y - cam.y) * zoom;
+              const dotRadius = clamp(1.2 + zoom * 3, 1.4, 3.4) + 2;
               ctx.beginPath();
-              ctx.arc(sx, sy, radius, 0, Math.PI * 2);
+              ctx.arc(sx, sy, dotRadius, 0, Math.PI * 2);
               ctx.fillStyle = "#38d6d0";
               ctx.fill();
             }
           }
           ctx.restore();
         }
+      }
+    }
+
+    const worldElement = worldRef.current;
+    if (worldElement) {
+      const cardRadius = renderRadiusFor(width, height, zoom);
+      const fadeBand = Math.max(80, cardRadius * 0.12);
+      for (const child of Array.from(worldElement.children)) {
+        const el = child as HTMLElement;
+        const x = Number(el.dataset.x);
+        const y = Number(el.dataset.y);
+        if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+        const dist = Math.hypot(x - cam.x, y - cam.y);
+        const opacity = clamp((cardRadius + 60 - dist) / fadeBand, 0, 1);
+        el.style.opacity = String(opacity);
+        el.style.pointerEvents = opacity > 0.08 ? "auto" : "none";
       }
     }
 
@@ -468,21 +503,22 @@ export default function ExploreMap({ initial }: { initial: ExploreMapInitial }) 
     if (rect.width < 2 || rect.height < 2) return;
     const cam = cameraRef.current;
     const detail = cam.zoom >= DETAIL_ZOOM;
-    const halfW = rect.width / (2 * cam.zoom);
-    const halfH = rect.height / (2 * cam.zoom);
+    const radius = renderRadiusFor(rect.width, rect.height, cam.zoom);
+    const queryHalf = radius * RENDER_RADIUS_PADDING;
     const bounds: ExploreGraphBounds = {
-      minX: cam.x - halfW * ZOOM_MARGIN,
-      maxX: cam.x + halfW * ZOOM_MARGIN,
-      minY: cam.y - halfH * ZOOM_MARGIN,
-      maxY: cam.y + halfH * ZOOM_MARGIN,
+      minX: cam.x - queryHalf,
+      maxX: cam.x + queryHalf,
+      minY: cam.y - queryHalf,
+      maxY: cam.y + queryHalf,
     };
     const last = lastQueryRef.current;
     if (last && last.detail === detail) {
+      const requiredHalf = radius * 1.02;
       const visible: ExploreGraphBounds = {
-        minX: cam.x - halfW * 1.08,
-        maxX: cam.x + halfW * 1.08,
-        minY: cam.y - halfH * 1.08,
-        maxY: cam.y + halfH * 1.08,
+        minX: cam.x - requiredHalf,
+        maxX: cam.x + requiredHalf,
+        minY: cam.y - requiredHalf,
+        maxY: cam.y + requiredHalf,
       };
       if (coversBounds(last.bounds, visible)) return;
     }
@@ -797,14 +833,28 @@ export default function ExploreMap({ initial }: { initial: ExploreMapInitial }) 
     };
   };
 
-  const jumpFromMinimap = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+  const jumpFromMinimap = (
+    event: ReactPointerEvent<HTMLCanvasElement>,
+    snapToStar = false,
+  ) => {
     const canvas = minimapCanvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
     const localX = clamp(((event.clientX - rect.left) / rect.width) * MINIMAP_W, 0, MINIMAP_W);
     const localY = clamp(((event.clientY - rect.top) / rect.height) * MINIMAP_H, 0, MINIMAP_H);
     const mapper = minimapMapper(overviewRef.current.bounds);
-    const world = mapper.toWorld(localX, localY);
+    let world = mapper.toWorld(localX, localY);
+    if (snapToStar) {
+      // Land on the nearest star instead of the dark space between constellations.
+      let bestDist = Infinity;
+      for (const [x, y] of overviewRef.current.points) {
+        const dist = (x - world.x) ** 2 + (y - world.y) ** 2;
+        if (dist < bestDist) {
+          bestDist = dist;
+          world = { x, y };
+        }
+      }
+    }
     cameraRef.current = { ...cameraRef.current, x: world.x, y: world.y };
     appliedCamera();
   };
@@ -814,7 +864,7 @@ export default function ExploreMap({ initial }: { initial: ExploreMapInitial }) 
     event.stopPropagation();
     if (event.button !== 0) return;
     minimapDragRef.current = event.pointerId;
-    jumpFromMinimap(event);
+    jumpFromMinimap(event, true);
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
@@ -833,6 +883,7 @@ export default function ExploreMap({ initial }: { initial: ExploreMapInitial }) 
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
+    jumpFromMinimap(event, true);
     scheduleRegionLoad(0);
   };
 
@@ -924,6 +975,8 @@ export default function ExploreMap({ initial }: { initial: ExploreMapInitial }) 
                 <button
                   key={node.id}
                   type="button"
+                  data-x={node.x}
+                  data-y={node.y}
                   onClick={(event) => {
                     event.stopPropagation();
                     if (Date.now() < suppressClickUntil.current) return;
