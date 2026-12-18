@@ -92,11 +92,11 @@ textarea::placeholder {
 @keyframes map-node-in {
   from {
     opacity: 0;
-    transform: scale(0.94);
+    filter: blur(5px);
   }
   to {
     opacity: 1;
-    transform: scale(1);
+    filter: blur(0);
   }
 }
 

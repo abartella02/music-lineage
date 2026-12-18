@@ -2,11 +2,23 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { Alert, Breadcrumb, Button, Drawer, FloatButton, Input, List, Spin, Tag } from "antd";
 import { exploreNeighborhoodAction, resolveArtistAction } from "@/app/actions";
 import Logo from "./Logo";
-import type { ExploreBranch, ExploreCard, ExploreNeighborhood } from "@/lib/engine/explore-types";
+import {
+  EXPLORE_SIDE_LIMIT,
+  type ExploreBranch,
+  type ExploreCard,
+  type ExploreNeighborhood,
+} from "@/lib/engine/explore-types";
 
 type Camera = { x: number; y: number; zoom: number };
 
@@ -35,15 +47,24 @@ type World = {
   edges: Record<string, WorldEdge>;
 };
 
-const NODE_WIDTH = 190;
-const NODE_HEIGHT = 58;
-const COLUMN_GAP = 300;
-const ROW_GAP = 78;
-const NODE_LIMIT = 8;
+const NODE_WIDTH = 238;
+const NODE_HEIGHT = 72;
+/** Minimum gaps between card edges inside the map. */
+const NODE_GAP_X = 18;
+const NODE_GAP_Y = 20;
+/** Radius of the innermost ring: focus half-width + gap + neighbour half-width. */
+const RING_START = NODE_WIDTH + NODE_GAP_X;
+/** Radial distance between concentric rings of neighbours. */
+const RING_STEP = 230;
+/** Keep each side's cards inside its own half-plane. */
+const SIDE_MARGIN = 8;
 const MIN_ZOOM = 0.55;
 const MAX_ZOOM = 2.5;
-/** Focusing never zooms in past this, so an 8-card column stays in frame. */
 const FOCUS_ZOOM_MAX = 0.82;
+/** Breathing room between the outermost framed card and the viewport edge. */
+const FRAME_MARGIN = 14;
+/** How long cards take to glide into their next slots. */
+const LAYOUT_MS = 560;
 /** How long the previous tree takes to dissolve before it is pruned. */
 const DISSOLVE_MS = 600;
 const DISSOLVE_CLEANUP_MS = 700;
@@ -64,7 +85,7 @@ function NodeAvatar({ card, size = 36 }: { card: ExploreCard; size?: number }) {
   if (!card.imageUrl || failed) {
     return (
       <span
-        className="flex shrink-0 items-center justify-center border border-smoke bg-night font-mono text-steel/70"
+        className="flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-smoke bg-night font-mono text-steel/70"
         style={{ width: size, height: size, fontSize: Math.max(8, size * 0.26) }}
         aria-hidden="true"
       >
@@ -82,7 +103,7 @@ function NodeAvatar({ card, size = 36 }: { card: ExploreCard; size?: number }) {
       draggable={false}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
-      className="shrink-0 object-cover"
+      className="shrink-0 rounded-full object-cover"
       style={{ width: size, height: size }}
     />
   );
@@ -98,6 +119,72 @@ function edgeFor(focusId: string, branch: ExploreBranch): WorldEdge {
   return { key: edgeKey(from, to), from, to, relation: branch.relation };
 }
 
+type Slot = { x: number; y: number };
+
+/** Fit zoom so the innermost ring stays inside the viewport; outer rings pan in. */
+function focusZoomFor(width: number, height: number): number {
+  const fitX = (width / 2 - FRAME_MARGIN) / (RING_START + NODE_WIDTH / 2);
+  const fitY = (height / 2 - FRAME_MARGIN) / (RING_START + NODE_HEIGHT / 2);
+  return clamp(Math.min(fitX, fitY, FOCUS_ZOOM_MAX), MIN_ZOOM, FOCUS_ZOOM_MAX);
+}
+
+/**
+ * Lay one side of the map out as concentric semicircular rings around the
+ * focus. Descendants arc across the right half, ancestors across the left.
+ *
+ * Slots are returned nearest-first (ring by ring, and inside a ring from the
+ * horizontal axis outward), so the most significant artists sit closest to the
+ * centre while the rest ripple outward off-screen.
+ */
+function layoutSide(
+  count: number,
+  direction: -1 | 1,
+  originX: number,
+  originY: number,
+): Slot[] {
+  if (count <= 0) return [];
+  const minX = NODE_WIDTH + NODE_GAP_X;
+  const minY = NODE_HEIGHT + NODE_GAP_Y;
+  const overlaps = (a: Slot, b: Slot) =>
+    Math.abs(a.x - b.x) < minX && Math.abs(a.y - b.y) < minY;
+  const slots: Slot[] = [];
+
+  for (let ring = 0; slots.length < count && ring < 64; ring += 1) {
+    const radius = RING_START + ring * RING_STEP;
+    const maxAngle = Math.acos(
+      Math.min(1, (NODE_WIDTH / 2 + SIDE_MARGIN) / radius),
+    );
+    const ringSlots: Slot[] = [];
+    const tryAdd = (angle: number) => {
+      if (Math.abs(angle) > maxAngle + 1e-9) return;
+      const slot: Slot = {
+        x: originX + direction * radius * Math.cos(angle),
+        y: originY + radius * Math.sin(angle),
+      };
+      if (slots.some((other) => overlaps(other, slot))) return;
+      if (ringSlots.some((other) => overlaps(other, slot))) return;
+      ringSlots.push(slot);
+    };
+
+    // Grow outward from the horizontal axis so the ring stays symmetric.
+    tryAdd(0);
+    const step = (0.5 * Math.PI) / 180;
+    for (let angle = step; angle <= maxAngle + 1e-9; angle += step) {
+      if (ringSlots.length >= count - slots.length) break;
+      tryAdd(angle);
+      if (ringSlots.length >= count - slots.length) break;
+      tryAdd(-angle);
+    }
+
+    ringSlots.sort(
+      (a, b) => Math.abs(a.y - originY) - Math.abs(b.y - originY),
+    );
+    slots.push(...ringSlots);
+  }
+
+  return slots.slice(0, count);
+}
+
 /** Push a new card down/up until it no longer overlaps existing cards. */
 function resolveCollision(node: WorldNode, others: WorldNode[]) {
   for (let pass = 0; pass < 12; pass += 1) {
@@ -106,8 +193,8 @@ function resolveCollision(node: WorldNode, others: WorldNode[]) {
       if (other.id === node.id) continue;
       const dx = Math.abs(other.x - node.x);
       const dy = Math.abs(other.y - node.y);
-      const minX = (other.width + node.width) / 2 + 18;
-      const minY = (other.height + node.height) / 2 + 14;
+      const minX = (other.width + node.width) / 2 + NODE_GAP_X;
+      const minY = (other.height + node.height) / 2 + NODE_GAP_Y;
       if (dx < minX && dy < minY) {
         const push = minY - dy;
         node.y += node.y >= other.y ? push : -push;
@@ -132,14 +219,19 @@ function buildInitialWorld(initial: ExploreNeighborhood): World {
   const all: WorldNode[] = [focusNode];
 
   const addSide = (branches: ExploreBranch[], direction: -1 | 1) => {
-    const count = branches.length;
+    const slots = layoutSide(
+      branches.length,
+      direction,
+      focusNode.x,
+      focusNode.y,
+    );
     branches.forEach((branch, index) => {
       if (branch.card.id === focusNode.id || nodes[branch.card.id]) return;
       const node: WorldNode = {
         id: branch.card.id,
         card: branch.card,
-        x: focusNode.x + direction * COLUMN_GAP,
-        y: focusNode.y + (index - (count - 1) / 2) * ROW_GAP,
+        x: slots[index].x,
+        y: slots[index].y,
         width: NODE_WIDTH,
         height: NODE_HEIGHT,
       };
@@ -202,22 +294,27 @@ function buildFocusWorld(
   nextNodes.set(nextFocus.id, { ...nextFocus, phase: undefined });
 
   const placeSide = (branches: ExploreBranch[], direction: -1 | 1) => {
-    const count = branches.length;
+    const slots = layoutSide(
+      branches.length,
+      direction,
+      nextFocus.x,
+      nextFocus.y,
+    );
     branches.forEach((branch, index) => {
       if (branch.card.id === nextFocus.id) return;
       const existing = oldById.get(branch.card.id);
       const node: WorldNode = existing
         ? {
             ...existing,
-            x: nextFocus.x + direction * COLUMN_GAP,
-            y: nextFocus.y + (index - (count - 1) / 2) * ROW_GAP,
+            x: slots[index].x,
+            y: slots[index].y,
             phase: undefined,
           }
         : {
             id: branch.card.id,
             card: branch.card,
-            x: nextFocus.x + direction * COLUMN_GAP,
-            y: nextFocus.y + (index - (count - 1) / 2) * ROW_GAP,
+            x: slots[index].x,
+            y: slots[index].y,
             width: NODE_WIDTH,
             height: NODE_HEIGHT,
             phase: "entering",
@@ -246,7 +343,7 @@ function buildFocusWorld(
     const direction = nextFocus.x < previousFocus.x ? 1 : -1;
     const node: WorldNode = {
       ...previousFocus,
-      x: nextFocus.x + direction * COLUMN_GAP,
+      x: nextFocus.x + direction * (NODE_WIDTH + NODE_GAP_X),
       y: nextFocus.y,
       phase: undefined,
     };
@@ -288,16 +385,40 @@ function finishTransition(world: World): World {
   return { nodes: nodeMap, edges: Object.fromEntries(edges.map((edge) => [edge.key, edge])) };
 }
 
-function borderPoint(node: WorldNode, towardX: number, towardY: number) {
-  const dx = towardX - node.x;
-  const dy = towardY - node.y;
-  if (dx === 0 && dy === 0) return { x: node.x, y: node.y };
-  const halfW = node.width / 2;
-  const halfH = node.height / 2;
-  const tx = dx === 0 ? Infinity : halfW / Math.abs(dx);
-  const ty = dy === 0 ? Infinity : halfH / Math.abs(dy);
+function borderPoint(
+  point: { x: number; y: number },
+  towardX: number,
+  towardY: number,
+) {
+  const dx = towardX - point.x;
+  const dy = towardY - point.y;
+  if (dx === 0 && dy === 0) return { x: point.x, y: point.y };
+  const tx = dx === 0 ? Infinity : NODE_WIDTH / 2 / Math.abs(dx);
+  const ty = dy === 0 ? Infinity : NODE_HEIGHT / 2 / Math.abs(dy);
   const t = Math.min(tx, ty);
-  return { x: node.x + dx * t, y: node.y + dy * t };
+  return { x: point.x + dx * t, y: point.y + dy * t };
+}
+
+/** Curved connector between two live positions, used while cards glide. */
+function edgePath(
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  fromId: string,
+  toId: string,
+) {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const length = Math.hypot(dx, dy) || 1;
+  const bend = Math.min(44, Math.max(10, length * 0.06)) * (fromId < toId ? 1 : -1);
+  const controlX = (from.x + to.x) / 2 - (dy / length) * bend;
+  const controlY = (from.y + to.y) / 2 + (dx / length) * bend;
+  const source = borderPoint(from, controlX, controlY);
+  const sink = borderPoint(to, controlX, controlY);
+  return `M ${source.x} ${source.y} Q ${controlX} ${controlY} ${sink.x} ${sink.y}`;
+}
+
+function easeInOutCubic(t: number): number {
+  return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 }
 
 export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }) {
@@ -315,13 +436,28 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
   const [searching, setSearching] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
+  const focusIdRef = useRef(focusId);
+  focusIdRef.current = focusId;
   const viewportRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<HTMLDivElement>(null);
+  const nodeElRef = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const edgeElRef = useRef<Map<string, SVGPathElement>>(new Map());
+  const displayPosRef = useRef<Map<string, { x: number; y: number }>>(new Map());
   const cameraRef = useRef<Camera>({ x: 0, y: 0, zoom: 0.78 });
   const initializedRef = useRef(false);
   const animRef = useRef<number | null>(null);
+  const layoutAnimRef = useRef<number | null>(null);
   const transitionTimerRef = useRef<number | null>(null);
   const focusRequestRef = useRef(0);
+  const panRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    camX: number;
+    camY: number;
+    moved: boolean;
+  } | null>(null);
+  const suppressClickRef = useRef(false);
 
   const appliedCamera = useCallback(() => {
     const viewport = viewportRef.current;
@@ -346,10 +482,10 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
         return;
       }
       const started = performance.now();
-      const duration = 300;
+      const duration = 420;
       const step = (now: number) => {
         const t = Math.min(1, (now - started) / duration);
-        const eased = 1 - (1 - t) ** 3;
+        const eased = easeInOutCubic(t);
         cameraRef.current = {
           x: start.x + (target.x - start.x) * eased,
           y: start.y + (target.y - start.y) * eased,
@@ -370,7 +506,10 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
     if (!viewport) return;
     const measure = () => {
       if (!initializedRef.current) {
-        cameraRef.current.zoom = viewport.clientWidth < 720 ? 0.62 : 0.78;
+        cameraRef.current.zoom = focusZoomFor(
+          viewport.clientWidth,
+          viewport.clientHeight,
+        );
         initializedRef.current = true;
       }
       appliedCamera();
@@ -382,9 +521,106 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
     return () => observer.disconnect();
   }, [appliedCamera]);
 
+  /**
+   * Glide every card from where it is on screen to its new slot, and keep the
+   * edges attached to the moving cards. Positions are written straight to the
+   * DOM so the tween never re-renders React.
+   */
+  useLayoutEffect(() => {
+    if (layoutAnimRef.current !== null) {
+      cancelAnimationFrame(layoutAnimRef.current);
+      layoutAnimRef.current = null;
+    }
+
+    const targets = new Map<string, { x: number; y: number }>();
+    for (const node of Object.values(world.nodes)) {
+      targets.set(node.id, { x: node.x, y: node.y });
+    }
+
+    const activeFocusId = focusIdRef.current;
+    const focusTarget = targets.get(activeFocusId);
+    const starts = new Map<string, { x: number; y: number }>();
+    let moving = false;
+    for (const [id, target] of targets) {
+      const previous = displayPosRef.current.get(id);
+      if (previous) {
+        starts.set(id, { ...previous });
+        if (Math.hypot(previous.x - target.x, previous.y - target.y) > 0.5) {
+          moving = true;
+        }
+        continue;
+      }
+      const node = world.nodes[id];
+      if (node?.phase === "entering" && focusTarget && id !== activeFocusId) {
+        // New neighbours grow out of the focused star instead of popping in.
+        starts.set(id, {
+          x: focusTarget.x + (target.x - focusTarget.x) * 0.18,
+          y: focusTarget.y + (target.y - focusTarget.y) * 0.18,
+        });
+        moving = true;
+        continue;
+      }
+      starts.set(id, { ...target });
+    }
+
+    const apply = (positions: Map<string, { x: number; y: number }>) => {
+      for (const [id, position] of positions) {
+        const element = nodeElRef.current.get(id);
+        if (element) {
+          element.style.transform = `translate3d(${position.x - NODE_WIDTH / 2}px, ${
+            position.y - NODE_HEIGHT / 2
+          }px, 0)`;
+        }
+      }
+      for (const edge of Object.values(world.edges)) {
+        const from = positions.get(edge.from);
+        const to = positions.get(edge.to);
+        if (!from || !to) continue;
+        edgeElRef.current
+          .get(edge.key)
+          ?.setAttribute("d", edgePath(from, to, edge.from, edge.to));
+      }
+    };
+
+    const settle = () => {
+      displayPosRef.current = new Map(targets);
+      apply(targets);
+    };
+
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!moving || reduceMotion) {
+      settle();
+      return;
+    }
+
+    displayPosRef.current = new Map(starts);
+    apply(starts);
+
+    const started = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - started) / LAYOUT_MS);
+      const eased = easeInOutCubic(t);
+      const positions = new Map<string, { x: number; y: number }>();
+      for (const [id, start] of starts) {
+        const target = targets.get(id);
+        if (!target) continue;
+        positions.set(id, {
+          x: start.x + (target.x - start.x) * eased,
+          y: start.y + (target.y - start.y) * eased,
+        });
+      }
+      displayPosRef.current = positions;
+      apply(positions);
+      if (t < 1) layoutAnimRef.current = requestAnimationFrame(step);
+      else layoutAnimRef.current = null;
+    };
+    layoutAnimRef.current = requestAnimationFrame(step);
+  }, [world]);
+
   useEffect(() => {
     return () => {
       if (animRef.current !== null) cancelAnimationFrame(animRef.current);
+      if (layoutAnimRef.current !== null) cancelAnimationFrame(layoutAnimRef.current);
       if (transitionTimerRef.current !== null) window.clearTimeout(transitionTimerRef.current);
     };
   }, []);
@@ -415,6 +651,61 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
     viewport.addEventListener("wheel", onWheel, { passive: false });
     return () => viewport.removeEventListener("wheel", onWheel);
   }, [appliedCamera]);
+
+  useEffect(() => {
+    const onMove = (event: PointerEvent) => {
+      const pan = panRef.current;
+      if (!pan || pan.pointerId !== event.pointerId) return;
+      const dx = event.clientX - pan.startX;
+      const dy = event.clientY - pan.startY;
+      if (!pan.moved) {
+        if (Math.hypot(dx, dy) < 4) return;
+        pan.moved = true;
+      }
+      cameraRef.current = {
+        ...cameraRef.current,
+        x: pan.camX - dx / cameraRef.current.zoom,
+        y: pan.camY - dy / cameraRef.current.zoom,
+      };
+      appliedCamera();
+    };
+    const onUp = (event: PointerEvent) => {
+      const pan = panRef.current;
+      if (!pan || pan.pointerId !== event.pointerId) return;
+      panRef.current = null;
+      if (pan.moved) {
+        // Swallow the click that the drag gesture is about to emit.
+        suppressClickRef.current = true;
+        window.setTimeout(() => {
+          suppressClickRef.current = false;
+        }, 0);
+      }
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+  }, [appliedCamera]);
+
+  const onViewportPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    if (animRef.current !== null) {
+      cancelAnimationFrame(animRef.current);
+      animRef.current = null;
+    }
+    panRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      camX: cameraRef.current.x,
+      camY: cameraRef.current.y,
+      moved: false,
+    };
+  };
 
   const zoomBy = (factor: number) => {
     const camera = cameraRef.current;
@@ -447,16 +738,21 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
       return [...current, { id, name: node.card.name }].slice(-8);
     });
     if (openDetails) setDetailsOpen(true);
-    animateCameraTo(
-      node.x,
-      node.y,
-      Math.min(cameraRef.current.zoom, FOCUS_ZOOM_MAX),
-    );
+
+    const viewportWidth =
+      viewportRef.current?.clientWidth ?? (typeof window === "undefined" ? 1280 : window.innerWidth);
+    const viewportHeight =
+      viewportRef.current?.clientHeight ??
+      (typeof window === "undefined" ? 720 : Math.max(360, window.innerHeight - 125));
+    const frameZoom = focusZoomFor(viewportWidth, viewportHeight);
+    animateCameraTo(node.x, node.y, frameZoom);
 
     const requestId = ++focusRequestRef.current;
     const transition = (neighborhood: ExploreNeighborhood) => {
       if (focusRequestRef.current !== requestId) return;
-      setWorld((current) => buildFocusWorld(current, node, previousFocusId, neighborhood));
+      setWorld((current) =>
+        buildFocusWorld(current, node, previousFocusId, neighborhood),
+      );
       setNeighborhoods((current) => ({ ...current, [id]: neighborhood }));
       if (transitionTimerRef.current !== null) window.clearTimeout(transitionTimerRef.current);
       transitionTimerRef.current = window.setTimeout(() => {
@@ -473,8 +769,8 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
 
     setLoading(true);
     exploreNeighborhoodAction(id, {
-      ancestorLimit: NODE_LIMIT,
-      descendantLimit: NODE_LIMIT,
+      ancestorLimit: EXPLORE_SIDE_LIMIT,
+      descendantLimit: EXPLORE_SIDE_LIMIT,
     })
       .then(transition)
       .catch(() => {
@@ -601,7 +897,12 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
       </div>
 
       <main className="relative min-h-0 flex-1 overflow-hidden">
-        <div ref={viewportRef} className="absolute inset-0 bg-[#08101d]">
+        <div
+          ref={viewportRef}
+          className="absolute inset-0 cursor-grab touch-none select-none bg-[#08101d] active:cursor-grabbing"
+          onPointerDown={onViewportPointerDown}
+          onDragStart={(event) => event.preventDefault()}
+        >
           <div
             ref={worldRef}
             className="absolute left-0 top-0 origin-top-left will-change-transform"
@@ -645,16 +946,6 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
                 const active =
                   edge.from === activeNodeId || edge.to === activeNodeId;
                 const ancestor = edge.relation === "influencedBy";
-                const dx = to.x - from.x;
-                const dy = to.y - from.y;
-                const length = Math.hypot(dx, dy) || 1;
-                const bend =
-                  Math.min(44, Math.max(10, length * 0.06)) *
-                  (edge.from < edge.to ? 1 : -1);
-                const controlX = (from.x + to.x) / 2 - (dy / length) * bend;
-                const controlY = (from.y + to.y) / 2 + (dx / length) * bend;
-                const source = borderPoint(from, controlX, controlY);
-                const sink = borderPoint(to, controlX, controlY);
                 const leaving = edge.phase === "leaving";
                 const entering = edge.phase === "entering";
                 return (
@@ -667,7 +958,10 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
                     }}
                   >
                     <path
-                      d={`M ${source.x} ${source.y} Q ${controlX} ${controlY} ${sink.x} ${sink.y}`}
+                      ref={(element) => {
+                        if (element) edgeElRef.current.set(edge.key, element);
+                        else edgeElRef.current.delete(edge.key);
+                      }}
                       fill="none"
                       stroke={
                         active
@@ -697,8 +991,13 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
                 <button
                   key={node.id}
                   type="button"
+                  ref={(element) => {
+                    if (element) nodeElRef.current.set(node.id, element);
+                    else nodeElRef.current.delete(node.id);
+                  }}
                   onClick={(event) => {
                     event.stopPropagation();
+                    if (suppressClickRef.current) return;
                     focusById(node.id);
                   }}
                   onMouseEnter={() => setHoveredId(node.id)}
@@ -707,7 +1006,7 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
                   title={`${node.card.name}${
                     node.card.era ? ` · ${node.card.era}` : ""
                   }`}
-                  className={`absolute flex items-center gap-2 border px-2 py-1.5 text-left shadow-card outline-none focus-visible:ring-2 focus-visible:ring-cyan/60 ${
+                  className={`absolute flex items-center gap-2.5 rounded-full border py-0 pl-0 pr-3 text-left shadow-card outline-none focus-visible:ring-2 focus-visible:ring-cyan/60 ${
                     leaving ? "pointer-events-none" : ""
                   } ${entering ? "map-node-entering" : ""} ${
                     isFocus
@@ -717,24 +1016,20 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
                         : "border-smoke bg-coal/95 hover:border-steel/70"
                   }`}
                   style={{
-                    left: node.x - node.width / 2,
-                    top: node.y - node.height / 2,
                     width: node.width,
-                    minHeight: node.height,
+                    height: node.height,
                     opacity: leaving ? 0 : 1,
-                    transform: leaving ? "scale(0.96)" : undefined,
-                    transition: leaving
-                      ? `opacity ${DISSOLVE_MS}ms ease, transform ${DISSOLVE_MS}ms ease`
-                      : "left 500ms ease, top 500ms ease, opacity 300ms ease, border-color 200ms ease, background-color 200ms ease",
+                    transition: `opacity ${DISSOLVE_MS}ms ease, border-color 200ms ease, background-color 200ms ease`,
+                    willChange: "transform",
                   }}
                 >
-                  <NodeAvatar card={node.card} />
+                  <NodeAvatar card={node.card} size={NODE_HEIGHT - 2} />
                   <span className="min-w-0">
-                    <span className="block truncate font-display text-[12px] uppercase leading-tight tracking-[0.04em] text-bone">
+                    <span className="block truncate font-display text-[15px] uppercase leading-tight tracking-[0.04em] text-bone">
                       {node.card.name}
                     </span>
-                    <span className="mt-0.5 block truncate font-mono text-[7px] uppercase tracking-[0.1em] text-steel/70">
-                      {[node.card.era, node.card.genres.slice(0, 2).join(" / ")]
+                    <span className="mt-1 block truncate font-mono text-[9px] uppercase tracking-[0.1em] text-steel/70">
+                      {[node.card.era, node.card.genres[0]]
                         .filter(Boolean)
                         .join(" · ") || node.card.bucketLabel}
                     </span>
@@ -757,7 +1052,7 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
         ) : null}
 
         <div className="pointer-events-none absolute bottom-3 left-1/2 z-30 -translate-x-1/2 rounded-none border border-smoke/60 bg-night/70 px-2.5 py-1 font-mono text-[8px] uppercase tracking-[0.16em] text-steel/60">
-          Scroll to zoom · Click a card to focus
+          Drag to pan · Scroll to zoom · Click a card to focus
         </div>
 
         {loading ? (
@@ -872,7 +1167,7 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
         </div>
 
         <p className="mt-5 border-t border-smoke pt-3 font-mono text-[8px] uppercase leading-relaxed tracking-[0.12em] text-steel/45">
-          Focus a card on the map to load its neighbours. Scroll or pinch to zoom.
+          Focus a card on the map to load its neighbours. Drag to pan, scroll or pinch to zoom.
         </p>
       </Drawer>
     </div>

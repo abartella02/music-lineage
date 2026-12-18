@@ -1,5 +1,8 @@
 import type { PracticeBucket } from "./types";
 
+/** How many ancestors and descendants the map asks for per side. */
+export const EXPLORE_SIDE_LIMIT = 40;
+
 /**
  * Client-safe shapes for the explorer. They live in the pure engine module so a
  * client component can import the types without touching the server module.

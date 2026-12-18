@@ -9,12 +9,13 @@ import {
   type GraphData,
   type PracticeBucket,
 } from "@/lib/engine/types";
-import type {
-  ArtistLookup,
-  ExploreBranch,
-  ExploreCard,
-  ExploreNeighborhood,
-  ExploreView,
+import {
+  EXPLORE_SIDE_LIMIT,
+  type ArtistLookup,
+  type ExploreBranch,
+  type ExploreCard,
+  type ExploreNeighborhood,
+  type ExploreView,
 } from "@/lib/engine/explore-types";
 
 /**
@@ -186,8 +187,8 @@ export async function getExploreNeighborhood(
     return true;
   });
 
-  const ancestorLimit = limits.ancestorLimit ?? 8;
-  const descendantLimit = limits.descendantLimit ?? 8;
+  const ancestorLimit = limits.ancestorLimit ?? EXPLORE_SIDE_LIMIT;
+  const descendantLimit = limits.descendantLimit ?? EXPLORE_SIDE_LIMIT;
   const toBranches = (
     ids: string[],
     relation: ExploreBranch["relation"],
