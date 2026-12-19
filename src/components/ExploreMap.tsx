@@ -58,6 +58,22 @@ const RING_START = NODE_WIDTH + NODE_GAP_X;
 const RING_STEP = 230;
 /** Keep each side's cards inside its own half-plane. */
 const SIDE_MARGIN = 8;
+/** Pill text metrics: keep these in sync with the card classes below. */
+const NAME_MAX_WIDTH = 200;
+const NAME_LINE_HEIGHT = 19;
+const META_LINE_HEIGHT = 13;
+const META_GAP = 4;
+const CARD_GAP_X = 10;
+const CARD_PAD_RIGHT = 12;
+const CARD_BORDER = 2;
+/** Horizontal space beside the text: avatar gap + right padding (border and avatar cancel out). */
+const CARD_CHROME_X = CARD_GAP_X + CARD_PAD_RIGHT;
+const NAME_FONT =
+  '400 15px "Bahnschrift", "DIN Alternate", "Segoe UI", system-ui, -apple-system, sans-serif';
+const META_FONT =
+  '400 9px "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace';
+const NAME_TRACKING = 0.6;
+const META_TRACKING = 0.9;
 const MIN_ZOOM = 0.55;
 const MAX_ZOOM = 2.5;
 const FOCUS_ZOOM_MAX = 0.82;
@@ -119,7 +135,116 @@ function edgeFor(focusId: string, branch: ExploreBranch): WorldEdge {
   return { key: edgeKey(from, to), from, to, relation: branch.relation };
 }
 
-type Slot = { x: number; y: number };
+type CardMetrics = { width: number; height: number };
+type CardSize = CardMetrics & { textWidth: number };
+type Slot = CardMetrics & { x: number; y: number };
+
+/** Deterministic fallback used during SSR before the browser can measure text. */
+const FALLBACK_CARD_SIZE: CardSize = {
+  width: NODE_WIDTH,
+  height: NODE_HEIGHT,
+  textWidth: NODE_WIDTH - NODE_HEIGHT - CARD_CHROME_X,
+};
+
+let measureCanvas: HTMLCanvasElement | null = null;
+
+function metaLine(card: ExploreCard): string {
+  return (
+    [card.era, card.genres[0]].filter(Boolean).join(" · ") || card.bucketLabel
+  );
+}
+
+function measureTextWidth(
+  text: string,
+  font: string,
+  letterSpacing: number,
+): number {
+  if (typeof document === "undefined") return 0;
+  measureCanvas ??= document.createElement("canvas");
+  const ctx = measureCanvas.getContext("2d");
+  if (!ctx) return 0;
+  ctx.font = font;
+  const spacingCtx = ctx as CanvasRenderingContext2D & {
+    letterSpacing?: string;
+  };
+  if ("letterSpacing" in spacingCtx) {
+    spacingCtx.letterSpacing = `${letterSpacing}px`;
+    return ctx.measureText(text).width;
+  }
+  return (
+    ctx.measureText(text).width + Math.max(0, text.length - 1) * letterSpacing
+  );
+}
+
+function countNameLines(
+  name: string,
+  font: string,
+  letterSpacing: number,
+  maxWidth: number,
+): number {
+  const words = name.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return 1;
+  let lines = 1;
+  let current = "";
+  const widthOf = (value: string) =>
+    measureTextWidth(value, font, letterSpacing);
+
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (widthOf(candidate) <= maxWidth) {
+      current = candidate;
+      continue;
+    }
+    if (current) {
+      lines += 1;
+      current = "";
+    }
+    if (widthOf(word) <= maxWidth) {
+      current = word;
+      continue;
+    }
+    // A single word wider than the text box breaks character by character.
+    for (const character of word) {
+      if (!current || widthOf(current + character) <= maxWidth) {
+        current += character;
+      } else {
+        lines += 1;
+        current = character;
+      }
+    }
+  }
+  return lines;
+}
+
+/** Size a pill so the full name and primary genre fit without truncation. */
+function measureCard(card: ExploreCard): CardSize {
+  if (typeof document === "undefined") return FALLBACK_CARD_SIZE;
+  const name = card.name.toUpperCase();
+  const meta = metaLine(card).toUpperCase();
+  const nameWidth = measureTextWidth(name, NAME_FONT, NAME_TRACKING);
+  const metaWidth = measureTextWidth(meta, META_FONT, META_TRACKING);
+  const textWidth = Math.ceil(
+    Math.max(metaWidth, Math.min(nameWidth, NAME_MAX_WIDTH)),
+  );
+  const lines = countNameLines(name, NAME_FONT, NAME_TRACKING, textWidth);
+  const textHeight =
+    lines * NAME_LINE_HEIGHT + META_GAP + META_LINE_HEIGHT;
+  const minInnerHeight = NODE_HEIGHT - CARD_BORDER;
+  const innerHeight = Math.max(
+    minInnerHeight,
+    textHeight <= minInnerHeight ? textHeight : textHeight + 20,
+  );
+  const height = innerHeight + CARD_BORDER;
+  // Avatar diameter tracks the pill height, so the photo stays concentric
+  // with the rounded end cap even when a long name wraps.
+  const avatar = height - CARD_BORDER;
+  const width = CARD_BORDER + avatar + CARD_GAP_X + textWidth + CARD_PAD_RIGHT;
+  return { width, height, textWidth };
+}
+
+function cardTextWidth(node: CardMetrics): number {
+  return Math.max(0, node.width - node.height - CARD_CHROME_X);
+}
 
 /** Fit zoom so the innermost ring stays inside the viewport; outer rings pan in. */
 function focusZoomFor(width: number, height: number): number {
@@ -128,61 +253,86 @@ function focusZoomFor(width: number, height: number): number {
   return clamp(Math.min(fitX, fitY, FOCUS_ZOOM_MAX), MIN_ZOOM, FOCUS_ZOOM_MAX);
 }
 
+function cardsOverlap(a: Slot, b: Slot): boolean {
+  return (
+    Math.abs(a.x - b.x) < (a.width + b.width) / 2 + NODE_GAP_X &&
+    Math.abs(a.y - b.y) < (a.height + b.height) / 2 + NODE_GAP_Y
+  );
+}
+
 /**
  * Lay one side of the map out as concentric semicircular rings around the
  * focus. Descendants arc across the right half, ancestors across the left.
  *
- * Slots are returned nearest-first (ring by ring, and inside a ring from the
- * horizontal axis outward), so the most significant artists sit closest to the
- * centre while the rest ripple outward off-screen.
+ * Branches are placed in significance order: each takes the nearest free
+ * slot, scanning rings from the centre outward and angles from the horizontal
+ * axis toward the edge. Wider or wrapped pills therefore still pack cleanly.
  */
 function layoutSide(
-  count: number,
+  items: CardMetrics[],
   direction: -1 | 1,
   originX: number,
   originY: number,
+  focusSize: CardMetrics,
 ): Slot[] {
-  if (count <= 0) return [];
-  const minX = NODE_WIDTH + NODE_GAP_X;
-  const minY = NODE_HEIGHT + NODE_GAP_Y;
-  const overlaps = (a: Slot, b: Slot) =>
-    Math.abs(a.x - b.x) < minX && Math.abs(a.y - b.y) < minY;
-  const slots: Slot[] = [];
+  if (items.length === 0) return [];
+  const maxWidth = Math.max(...items.map((item) => item.width));
+  const ringStart = Math.max(
+    RING_START,
+    (focusSize.width + maxWidth) / 2 + NODE_GAP_X,
+  );
+  const focusSlot: Slot = {
+    x: originX,
+    y: originY,
+    width: focusSize.width,
+    height: focusSize.height,
+  };
+  const placed: Slot[] = [];
+  const step = (0.5 * Math.PI) / 180;
 
-  for (let ring = 0; slots.length < count && ring < 64; ring += 1) {
-    const radius = RING_START + ring * RING_STEP;
-    const maxAngle = Math.acos(
-      Math.min(1, (NODE_WIDTH / 2 + SIDE_MARGIN) / radius),
-    );
-    const ringSlots: Slot[] = [];
-    const tryAdd = (angle: number) => {
-      if (Math.abs(angle) > maxAngle + 1e-9) return;
-      const slot: Slot = {
-        x: originX + direction * radius * Math.cos(angle),
-        y: originY + radius * Math.sin(angle),
+  for (const item of items) {
+    let found: Slot | null = null;
+    for (let ring = 0; ring < 64 && !found; ring += 1) {
+      const radius = ringStart + ring * RING_STEP;
+      const maxAngle = Math.acos(
+        Math.min(1, (item.width / 2 + SIDE_MARGIN) / radius),
+      );
+      const tryAngle = (angle: number): Slot | null => {
+        if (Math.abs(angle) > maxAngle + 1e-9) return null;
+        const slot: Slot = {
+          x: originX + direction * radius * Math.cos(angle),
+          y: originY + radius * Math.sin(angle),
+          width: item.width,
+          height: item.height,
+        };
+        if (cardsOverlap(slot, focusSlot)) return null;
+        if (placed.some((other) => cardsOverlap(other, slot))) return null;
+        return slot;
       };
-      if (slots.some((other) => overlaps(other, slot))) return;
-      if (ringSlots.some((other) => overlaps(other, slot))) return;
-      ringSlots.push(slot);
-    };
 
-    // Grow outward from the horizontal axis so the ring stays symmetric.
-    tryAdd(0);
-    const step = (0.5 * Math.PI) / 180;
-    for (let angle = step; angle <= maxAngle + 1e-9; angle += step) {
-      if (ringSlots.length >= count - slots.length) break;
-      tryAdd(angle);
-      if (ringSlots.length >= count - slots.length) break;
-      tryAdd(-angle);
+      let candidate = tryAngle(0);
+      for (
+        let angle = step;
+        !candidate && angle <= maxAngle + 1e-9;
+        angle += step
+      ) {
+        candidate = tryAngle(angle) ?? tryAngle(-angle);
+      }
+      found = candidate;
     }
-
-    ringSlots.sort(
-      (a, b) => Math.abs(a.y - originY) - Math.abs(b.y - originY),
-    );
-    slots.push(...ringSlots);
+    if (!found) {
+      const radius = ringStart + 64 * RING_STEP;
+      found = {
+        x: originX + direction * radius,
+        y: originY,
+        width: item.width,
+        height: item.height,
+      };
+    }
+    placed.push(found);
   }
 
-  return slots.slice(0, count);
+  return placed;
 }
 
 /** Push a new card down/up until it no longer overlaps existing cards. */
@@ -205,35 +355,44 @@ function resolveCollision(node: WorldNode, others: WorldNode[]) {
   }
 }
 
-function buildInitialWorld(initial: ExploreNeighborhood): World {
+function buildInitialWorld(
+  initial: ExploreNeighborhood,
+  measure: (card: ExploreCard) => CardSize,
+): World {
+  const focusSize = measure(initial.focus);
   const focusNode: WorldNode = {
     id: initial.focus.id,
     card: initial.focus,
     x: 0,
     y: 0,
-    width: NODE_WIDTH,
-    height: NODE_HEIGHT,
+    width: focusSize.width,
+    height: focusSize.height,
   };
   const nodes: Record<string, WorldNode> = { [focusNode.id]: focusNode };
   const edges: Record<string, WorldEdge> = {};
   const all: WorldNode[] = [focusNode];
 
   const addSide = (branches: ExploreBranch[], direction: -1 | 1) => {
+    const usable = branches.filter(
+      (branch) => branch.card.id !== focusNode.id && !nodes[branch.card.id],
+    );
+    const sizes = usable.map((branch) => measure(branch.card));
     const slots = layoutSide(
-      branches.length,
+      sizes,
       direction,
       focusNode.x,
       focusNode.y,
+      focusNode,
     );
-    branches.forEach((branch, index) => {
-      if (branch.card.id === focusNode.id || nodes[branch.card.id]) return;
+    usable.forEach((branch, index) => {
+      const slot = slots[index];
       const node: WorldNode = {
         id: branch.card.id,
         card: branch.card,
-        x: slots[index].x,
-        y: slots[index].y,
-        width: NODE_WIDTH,
-        height: NODE_HEIGHT,
+        x: slot.x,
+        y: slot.y,
+        width: slot.width,
+        height: slot.height,
       };
       resolveCollision(node, all);
       nodes[node.id] = node;
@@ -294,29 +453,34 @@ function buildFocusWorld(
   nextNodes.set(nextFocus.id, { ...nextFocus, phase: undefined });
 
   const placeSide = (branches: ExploreBranch[], direction: -1 | 1) => {
+    const usable = branches.filter((branch) => branch.card.id !== nextFocus.id);
+    const sizes = usable.map((branch) => measureCard(branch.card));
     const slots = layoutSide(
-      branches.length,
+      sizes,
       direction,
       nextFocus.x,
       nextFocus.y,
+      nextFocus,
     );
-    branches.forEach((branch, index) => {
-      if (branch.card.id === nextFocus.id) return;
+    usable.forEach((branch, index) => {
+      const slot = slots[index];
       const existing = oldById.get(branch.card.id);
       const node: WorldNode = existing
         ? {
             ...existing,
-            x: slots[index].x,
-            y: slots[index].y,
+            x: slot.x,
+            y: slot.y,
+            width: slot.width,
+            height: slot.height,
             phase: undefined,
           }
         : {
             id: branch.card.id,
             card: branch.card,
-            x: slots[index].x,
-            y: slots[index].y,
-            width: NODE_WIDTH,
-            height: NODE_HEIGHT,
+            x: slot.x,
+            y: slot.y,
+            width: slot.width,
+            height: slot.height,
             phase: "entering",
           };
       resolveCollision(node, [nextFocus, ...nextNodes.values()]);
@@ -343,7 +507,9 @@ function buildFocusWorld(
     const direction = nextFocus.x < previousFocus.x ? 1 : -1;
     const node: WorldNode = {
       ...previousFocus,
-      x: nextFocus.x + direction * (NODE_WIDTH + NODE_GAP_X),
+      x:
+        nextFocus.x +
+        direction * ((nextFocus.width + previousFocus.width) / 2 + NODE_GAP_X),
       y: nextFocus.y,
       phase: undefined,
     };
@@ -389,12 +555,14 @@ function borderPoint(
   point: { x: number; y: number },
   towardX: number,
   towardY: number,
+  width: number,
+  height: number,
 ) {
   const dx = towardX - point.x;
   const dy = towardY - point.y;
   if (dx === 0 && dy === 0) return { x: point.x, y: point.y };
-  const tx = dx === 0 ? Infinity : NODE_WIDTH / 2 / Math.abs(dx);
-  const ty = dy === 0 ? Infinity : NODE_HEIGHT / 2 / Math.abs(dy);
+  const tx = dx === 0 ? Infinity : width / 2 / Math.abs(dx);
+  const ty = dy === 0 ? Infinity : height / 2 / Math.abs(dy);
   const t = Math.min(tx, ty);
   return { x: point.x + dx * t, y: point.y + dy * t };
 }
@@ -403,17 +571,31 @@ function borderPoint(
 function edgePath(
   from: { x: number; y: number },
   to: { x: number; y: number },
-  fromId: string,
-  toId: string,
+  fromNode: WorldNode,
+  toNode: WorldNode,
 ) {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const length = Math.hypot(dx, dy) || 1;
-  const bend = Math.min(44, Math.max(10, length * 0.06)) * (fromId < toId ? 1 : -1);
+  const bend =
+    Math.min(44, Math.max(10, length * 0.06)) *
+    (fromNode.id < toNode.id ? 1 : -1);
   const controlX = (from.x + to.x) / 2 - (dy / length) * bend;
   const controlY = (from.y + to.y) / 2 + (dx / length) * bend;
-  const source = borderPoint(from, controlX, controlY);
-  const sink = borderPoint(to, controlX, controlY);
+  const source = borderPoint(
+    from,
+    controlX,
+    controlY,
+    fromNode.width,
+    fromNode.height,
+  );
+  const sink = borderPoint(
+    to,
+    controlX,
+    controlY,
+    toNode.width,
+    toNode.height,
+  );
   return `M ${source.x} ${source.y} Q ${controlX} ${controlY} ${sink.x} ${sink.y}`;
 }
 
@@ -423,7 +605,9 @@ function easeInOutCubic(t: number): number {
 
 export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }) {
   const router = useRouter();
-  const [world, setWorld] = useState<World>(() => buildInitialWorld(initial));
+  const [world, setWorld] = useState<World>(() =>
+    buildInitialWorld(initial, () => FALLBACK_CARD_SIZE),
+  );
   const [focusId, setFocusId] = useState(initial.focus.id);
   const [visited, setVisited] = useState<Set<string>>(() => new Set([initial.focus.id]));
   const [trail, setTrail] = useState([{ id: initial.focus.id, name: initial.focus.name }]);
@@ -445,6 +629,7 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
   const displayPosRef = useRef<Map<string, { x: number; y: number }>>(new Map());
   const cameraRef = useRef<Camera>({ x: 0, y: 0, zoom: 0.78 });
   const initializedRef = useRef(false);
+  const measuredRef = useRef(false);
   const animRef = useRef<number | null>(null);
   const layoutAnimRef = useRef<number | null>(null);
   const transitionTimerRef = useRef<number | null>(null);
@@ -521,6 +706,15 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
     return () => observer.disconnect();
   }, [appliedCamera]);
 
+  // The first render uses deterministic fallback sizes so server HTML and
+  // hydration match; once mounted, measure the real text and rebuild before paint.
+  useLayoutEffect(() => {
+    if (measuredRef.current) return;
+    measuredRef.current = true;
+    displayPosRef.current = new Map();
+    setWorld(buildInitialWorld(initial, measureCard));
+  }, [initial]);
+
   /**
    * Glide every card from where it is on screen to its new slot, and keep the
    * edges attached to the moving cards. Positions are written straight to the
@@ -566,19 +760,22 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
     const apply = (positions: Map<string, { x: number; y: number }>) => {
       for (const [id, position] of positions) {
         const element = nodeElRef.current.get(id);
-        if (element) {
-          element.style.transform = `translate3d(${position.x - NODE_WIDTH / 2}px, ${
-            position.y - NODE_HEIGHT / 2
+        const node = world.nodes[id];
+        if (element && node) {
+          element.style.transform = `translate3d(${position.x - node.width / 2}px, ${
+            position.y - node.height / 2
           }px, 0)`;
         }
       }
       for (const edge of Object.values(world.edges)) {
         const from = positions.get(edge.from);
         const to = positions.get(edge.to);
-        if (!from || !to) continue;
+        const fromNode = world.nodes[edge.from];
+        const toNode = world.nodes[edge.to];
+        if (!from || !to || !fromNode || !toNode) continue;
         edgeElRef.current
           .get(edge.key)
-          ?.setAttribute("d", edgePath(from, to, edge.from, edge.to));
+          ?.setAttribute("d", edgePath(from, to, fromNode, toNode));
       }
     };
 
@@ -902,6 +1099,13 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
           className="absolute inset-0 cursor-grab touch-none select-none bg-[#08101d] active:cursor-grabbing"
           onPointerDown={onViewportPointerDown}
           onDragStart={(event) => event.preventDefault()}
+          onMouseOver={(event) => {
+            const card = (event.target as HTMLElement).closest<HTMLElement>(
+              "button[data-node-id]",
+            );
+            setHoveredId(card?.dataset.nodeId ?? null);
+          }}
+          onMouseLeave={() => setHoveredId(null)}
         >
           <div
             ref={worldRef}
@@ -938,6 +1142,18 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
                 >
                   <path d="M 0 0 L 9 5 L 0 10 Z" fill="#38d6d0" />
                 </marker>
+                <marker
+                  id="map-arrow-muted"
+                  viewBox="0 0 10 10"
+                  refX="8"
+                  refY="5"
+                  markerWidth="7"
+                  markerHeight="7"
+                  orient="auto"
+                  markerUnits="userSpaceOnUse"
+                >
+                  <path d="M 0 0 L 9 5 L 0 10 Z" fill="rgba(125,142,169,0.5)" />
+                </marker>
               </defs>
               {edges.map((edge) => {
                 const from = world.nodes[edge.from];
@@ -963,19 +1179,24 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
                         else edgeElRef.current.delete(edge.key);
                       }}
                       fill="none"
-                      stroke={
-                        active
-                          ? ancestor
-                            ? "rgba(245,165,36,0.82)"
-                            : "rgba(56,214,208,0.82)"
-                          : ancestor
-                            ? "rgba(245,165,36,0.24)"
-                            : "rgba(56,214,208,0.22)"
-                      }
                       strokeWidth={active ? 1.6 : 1}
                       strokeDasharray={ancestor ? "5 5" : undefined}
                       strokeLinecap="round"
-                      markerEnd={`url(#map-arrow-${ancestor ? "ancestor" : "descendant"})`}
+                      markerEnd={
+                        active
+                          ? `url(#map-arrow-${ancestor ? "ancestor" : "descendant"})`
+                          : "url(#map-arrow-muted)"
+                      }
+                      style={{
+                        stroke: active
+                          ? ancestor
+                            ? "rgba(245,165,36,0.82)"
+                            : "rgba(56,214,208,0.82)"
+                          : "rgba(125,142,169,0.5)",
+                        opacity: active ? 1 : 0.45,
+                        transition:
+                          "stroke 280ms ease, opacity 280ms ease, stroke-width 280ms ease",
+                      }}
                     />
                   </g>
                 );
@@ -1000,8 +1221,7 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
                     if (suppressClickRef.current) return;
                     focusById(node.id);
                   }}
-                  onMouseEnter={() => setHoveredId(node.id)}
-                  onMouseLeave={() => setHoveredId(null)}
+                  data-node-id={node.id}
                   aria-label={`Explore ${node.card.name}`}
                   title={`${node.card.name}${
                     node.card.era ? ` · ${node.card.era}` : ""
@@ -1023,15 +1243,16 @@ export default function ExploreMap({ initial }: { initial: ExploreNeighborhood }
                     willChange: "transform",
                   }}
                 >
-                  <NodeAvatar card={node.card} size={NODE_HEIGHT - 2} />
-                  <span className="min-w-0">
-                    <span className="block truncate font-display text-[15px] uppercase leading-tight tracking-[0.04em] text-bone">
+                  <NodeAvatar card={node.card} size={node.height - CARD_BORDER} />
+                  <span
+                    className="flex shrink-0 flex-col justify-center"
+                    style={{ width: cardTextWidth(node) }}
+                  >
+                    <span className="block whitespace-normal break-words font-display text-[15px] uppercase leading-[19px] tracking-[0.04em] text-bone">
                       {node.card.name}
                     </span>
-                    <span className="mt-1 block truncate font-mono text-[9px] uppercase tracking-[0.1em] text-steel/70">
-                      {[node.card.era, node.card.genres[0]]
-                        .filter(Boolean)
-                        .join(" · ") || node.card.bucketLabel}
+                    <span className="mt-1 block whitespace-nowrap font-mono text-[9px] uppercase leading-[13px] tracking-[0.1em] text-steel/70">
+                      {metaLine(node.card)}
                     </span>
                   </span>
                 </button>
