@@ -6,12 +6,13 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type {
   FormEvent,
   PointerEvent as ReactPointerEvent,
-  ReactNode,
 } from "react";
+import { Alert, Breadcrumb, Button, Card, Input, Layout, List, Space, Tag } from "antd";
+import type { InputRef } from "antd";
 import { exploreBranchesAction, resolveArtistAction } from "@/app/actions";
-import { BUCKET_TONES } from "./bucket-tones";
 import Logo from "./Logo";
 import type { ExploreBranch, ExploreCard, ExploreView } from "@/lib/engine/explore-types";
+import type { PracticeBucket } from "@/lib/engine/types";
 
 const NODES_PER_SIDE = 10;
 const ARC_DEGREES = 140;
@@ -97,104 +98,21 @@ function Portrait({
 
 function Pill({ children, className = "" }: { children: string; className?: string }) {
   return (
-    <span
-      className={`rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.14em] ${className}`}
+    <Tag
+      className={`!m-0 !rounded-none !border !px-2 !py-0.5 !font-mono !text-[8px] !uppercase !tracking-[0.14em] ${className}`}
     >
       {children}
-    </span>
+    </Tag>
   );
 }
 
-/**
- * Mantine-style tilt: the card leans toward the pointer, lifts slightly, and
- * carries a soft glare where the cursor is. Touch and reduced-motion users get
- * the plain card.
- */
-function TiltCard({
-  children,
-  className = "",
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [enabled, setEnabled] = useState(true);
-  const [transform, setTransform] = useState(
-    "perspective(900px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)",
-  );
-  const [glare, setGlare] = useState({ x: 50, y: 50, opacity: 0 });
-  const [hovering, setHovering] = useState(false);
-
-  useEffect(() => {
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setEnabled(!media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
-
-  const handleMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!enabled || event.pointerType !== "mouse") return;
-    const element = ref.current;
-    if (!element) return;
-    const rect = element.getBoundingClientRect();
-    const px = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-    const py = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
-    const max = 12;
-    setTransform(
-      `perspective(900px) rotateX(${((0.5 - py) * max).toFixed(2)}deg) ` +
-        `rotateY(${((px - 0.5) * max).toFixed(2)}deg) scale3d(1.03, 1.03, 1.03)`,
-    );
-    setGlare({ x: px * 100, y: py * 100, opacity: 1 });
-    setHovering(true);
-  };
-
-  const reset = () => {
-    setTransform("perspective(900px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)");
-    setGlare((current) => ({ ...current, opacity: 0 }));
-    setHovering(false);
-  };
-
-  return (
-    <div
-      ref={ref}
-      onPointerMove={handleMove}
-      onPointerLeave={reset}
-      onPointerOut={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) reset();
-      }}
-      className={`relative will-change-transform ${
-        hovering ? "transition-none" : "transition-transform duration-300 ease-out"
-      } ${className}`}
-      style={{ transform }}
-    >
-      {children}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 rounded-[inherit] transition-opacity duration-200"
-        style={{
-          background: `radial-gradient(220px circle at ${glare.x}% ${glare.y}%, rgba(255,255,255,0.16), transparent 62%)`,
-          opacity: glare.opacity,
-        }}
-      />
-    </div>
-  );
-}
-
-function bucketDot(bucket: ExploreCard["bucket"]): string {
-  switch (bucket) {
-    case "household":
-      return "bg-emerald-400";
-    case "niche":
-      return "bg-lime-400";
-    case "deepcut":
-      return "bg-yellow-400";
-    case "underground":
-      return "bg-orange-400";
-    default:
-      return "bg-red-400";
-  }
-}
+const BUCKET_BADGE: Record<PracticeBucket, string> = {
+  household: "!border-emerald-400/50 !bg-emerald-400/10 !text-emerald-300",
+  niche: "!border-lime-400/50 !bg-lime-400/10 !text-lime-300",
+  deepcut: "!border-yellow-400/50 !bg-yellow-400/10 !text-yellow-300",
+  underground: "!border-orange-400/50 !bg-orange-400/10 !text-orange-300",
+  impossible: "!border-red-400/50 !bg-red-400/10 !text-red-400",
+};
 
 function useStageSize(ref: React.RefObject<HTMLDivElement | null>) {
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -262,7 +180,7 @@ function ExploreSearch({
   const [busy, setBusy] = useState(false);
   const [suggestions, setSuggestions] = useState<{ id: string; name: string }[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<InputRef>(null);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -296,59 +214,72 @@ function ExploreSearch({
       onSubmit={submit}
       className="flex w-full flex-col items-stretch gap-1.5 sm:w-auto sm:items-end"
     >
-      <div className="flex w-full items-center gap-1.5">
-        <input
+      <Space.Compact className="w-full sm:w-[292px]">
+        <Input
           ref={inputRef}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="The Beatles"
+          placeholder="THE BEATLES"
           aria-label="Start from an artist"
           autoComplete="off"
           spellCheck={false}
-          className="w-full rounded-full border border-bone/15 bg-coal/70 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-bone placeholder:text-parchment/30 focus:border-bone/40 focus:outline-none sm:w-44"
+          prefix={<span className="font-mono text-cyan">›</span>}
+          className="!h-8 !border-smoke !bg-night/80"
+          styles={{
+            input: {
+              fontFamily:
+                'var(--font-mono), "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace',
+              fontSize: 10,
+              lineHeight: "20px",
+              letterSpacing: "0.1em",
+              textTransform: "uppercase",
+              color: "#f2ead8",
+              caretColor: "#38d6d0",
+            },
+          }}
         />
-        <button
-          type="submit"
+        <Button
+          type="primary"
+          htmlType="submit"
+          loading={busy}
           disabled={busy || disabled}
           aria-label="Start from this artist"
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-bone/15 text-parchment/60 transition hover:border-bone/35 hover:text-bone disabled:opacity-30"
+          className="!h-8 !shrink-0 !px-3 !font-mono !text-[9px] !uppercase !tracking-[0.16em]"
         >
-          <svg
-            viewBox="0 0 16 16"
-            aria-hidden="true"
-            className="h-3.5 w-3.5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M2.5 8h10" />
-            <path d="M8.5 4 12.5 8l-4 4" />
-          </svg>
-        </button>
-      </div>
+          Go
+        </Button>
+      </Space.Compact>
       {message ? (
-        <p className="max-w-[220px] text-right font-mono text-[9px] uppercase tracking-[0.12em] text-parchment/40">
+        <p className="max-w-[260px] text-right font-mono text-[8px] uppercase leading-relaxed tracking-[0.1em] text-steel/60">
           {message}
         </p>
       ) : null}
       {suggestions?.length ? (
-        <div className="flex max-w-[240px] flex-wrap justify-end gap-1">
+        <div className="flex max-w-[290px] flex-wrap justify-end gap-1">
           {suggestions.map((suggestion) => (
-            <button
+            <Tag
               key={suggestion.id}
-              type="button"
+              role="button"
+              tabIndex={0}
               onClick={() => {
                 setSuggestions(null);
                 setMessage(null);
                 setQuery("");
                 onStart(suggestion);
               }}
-              className="rounded-full border border-bone/15 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-parchment/60 transition hover:border-ember/50 hover:text-bone"
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  setSuggestions(null);
+                  setMessage(null);
+                  setQuery("");
+                  onStart(suggestion);
+                }
+              }}
+              className="!m-0 cursor-pointer !border-smoke !bg-night/60 !px-2 !py-0.5 !font-mono !text-[8px] !uppercase !tracking-[0.08em] !text-parchment/70 hover:!border-cyan/50 hover:!text-bone"
             >
               {suggestion.name}
-            </button>
+            </Tag>
           ))}
         </div>
       ) : null}
@@ -461,6 +392,8 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
     () => source.filter((branch) => branch.relation === "influenced"),
     [source],
   );
+  const parentTotal = allBranches ? parents.length : view.ancestorTotal;
+  const childTotal = allBranches ? children.length : view.descendantTotal;
   const perSide = size.w > 0 && size.w < 820 ? 6 : NODES_PER_SIDE;
   const leftNodes = useMemo(
     () => placeNodes(parents, "left", size, perSide),
@@ -529,93 +462,105 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
     }  };
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="border-b border-bone/10">
-        <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-3">
+    <Layout className="!min-h-screen !bg-transparent">
+      <Layout.Header className="!h-auto !border-b !border-smoke/80 !bg-night/85 !p-0 !leading-normal backdrop-blur-md">
+        <div className="mx-auto flex w-full max-w-[1500px] items-center justify-between gap-3 px-3 py-2.5 sm:px-6">
+          <Link href="/" className="flex min-w-0 items-center gap-2.5">
             <Logo />
-            <span>
-              <span className="block font-display text-2xl leading-none tracking-tight text-bone">
+            <span className="min-w-0">
+              <span className="block font-display text-lg uppercase leading-none tracking-[0.16em] text-bone">
                 Lineage
               </span>
-              <span className="mt-1 block font-mono text-[9px] uppercase tracking-[0.32em] text-parchment/45">
-                Influence tree
+              <span className="mt-1 block truncate font-mono text-[8px] uppercase tracking-[0.28em] text-steel/80">
+                Influence tree / explorer
               </span>
             </span>
           </Link>
-          <div className="flex items-center gap-2">
-            <Link
+          <div className="flex items-center gap-1.5">
+            <Button
               href="/"
-              className="rounded-full border border-bone/15 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/70 transition hover:border-bone/35 hover:text-bone"
+              type="text"
+              size="small"
+              className="!font-mono !text-[9px] !uppercase !tracking-[0.16em] !text-parchment/70 hover:!text-bone"
             >
               Play
-            </Link>
-            <span className="rounded-full bg-bone px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-ink">
+            </Button>
+            <span className="border border-cyan/40 bg-cyan/10 px-2.5 py-1.5 font-mono text-[9px] uppercase tracking-[0.16em] text-cyan">
               Explore
             </span>
           </div>
         </div>
-      </header>
+      </Layout.Header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-20 pt-5 sm:px-6">
-        <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-ember">
-              Traverse the graph
-            </p>
-            <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.18em] text-parchment/40">
-              Pick an artist to move the node into focus
-            </p>
-          </div>
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={back}
-                disabled={trail.length < 2 || pending}
-                className="rounded-full border border-bone/15 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/60 transition hover:border-bone/35 hover:text-bone disabled:opacity-30"
-              >
-                Back
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setTrail(trail.slice(0, 1));
-                  go(trail[0]?.id ?? focus.id);
-                }}
-                disabled={pending}
-                className="rounded-full border border-bone/15 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/60 transition hover:border-bone/35 hover:text-bone disabled:opacity-30"
-              >
-                Restart
-              </button>
+      <Layout.Content className="!bg-transparent">
+        <main className="mx-auto w-full max-w-[1500px] flex-1 px-3 pb-20 pt-3 sm:px-6 sm:pt-4">
+          <div className="mb-3 flex flex-col gap-3 border border-smoke bg-coal/40 px-3 py-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+            <div>
+              <p className="font-mono text-[8px] uppercase tracking-[0.3em] text-cyan">
+                Traverse the graph
+              </p>
+              <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.16em] text-steel/70">
+                Pick an artist to move the node into focus
+              </p>
             </div>
-            <ExploreSearch onStart={startFrom} disabled={pending} />
-          </div>
-        </div>
-
-        {trail.length > 1 ? (
-          <nav aria-label="Trail" className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1">
-            {trail.slice(0, -1).map((step, index) => (
-              <span key={`${step.id}-${index}`} className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => visit(index)}
-                  disabled={pending}
-                  className="font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/40 transition hover:text-parchment/80"
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
+              <div className="flex items-center justify-end gap-1.5">
+                <Button
+                  size="small"
+                  onClick={back}
+                  disabled={trail.length < 2 || pending}
+                  className="!h-8 !font-mono !text-[9px] !uppercase !tracking-[0.14em]"
                 >
-                  {step.name}
-                </button>
-                <span className="text-parchment/25">›</span>
-              </span>
-            ))}
-          </nav>
-        ) : null}
+                  Back
+                </Button>
+                <Button
+                  size="small"
+                  onClick={() => {
+                    setTrail(trail.slice(0, 1));
+                    go(trail[0]?.id ?? focus.id);
+                  }}
+                  disabled={pending}
+                  className="!h-8 !font-mono !text-[9px] !uppercase !tracking-[0.14em]"
+                >
+                  Restart
+                </Button>
+              </div>
+              <ExploreSearch onStart={startFrom} disabled={pending} />
+            </div>
+          </div>
 
-        {view.missingArtistId ? (
-          <p className="mb-3 rounded-xl border border-ember/25 bg-ember/5 px-3 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-ember/80">
-            No published artist matches “{view.missingArtistId}” — showing {focus.name}.
-          </p>
-        ) : null}
+          {trail.length > 1 ? (
+            <Breadcrumb
+              aria-label="Trail"
+              separator={<span className="font-mono text-steel/40">›</span>}
+              className="mb-3"
+              items={trail.slice(0, -1).map((step, index) => ({
+                title: (
+                  <button
+                    type="button"
+                    onClick={() => visit(index)}
+                    disabled={pending}
+                    className="font-mono text-[9px] uppercase tracking-[0.14em] text-steel transition hover:text-parchment disabled:opacity-40"
+                  >
+                    {step.name}
+                  </button>
+                ),
+              }))}
+            />
+          ) : null}
+
+          {view.missingArtistId ? (
+            <Alert
+              type="warning"
+              showIcon
+              className="!mb-3 !border-ember/30 !bg-ember/[0.06]"
+              message={
+                <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-ember/90">
+                  No published artist matches “{view.missingArtistId}” — showing {focus.name}.
+                </span>
+              }
+            />
+          ) : null}
 
         <div className="hidden overflow-x-auto pb-2 scrollbar-thin sm:block">
           <div
@@ -648,14 +593,14 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                       y1={cy}
                       x2={node.x}
                       y2={node.y}
-                      stroke={active ? "#e8a33d" : "rgba(242,234,216,0.16)"}
+                      stroke={active ? "#38d6d0" : "rgba(125,142,169,0.20)"}
                       strokeWidth={active ? 1.6 : 1}
                       strokeDasharray={ancestor ? "5 5" : undefined}
                     />
                     <polygon
                       points="-5,-3.5 5,0 -5,3.5"
                       transform={`translate(${markerX} ${markerY}) rotate(${markerAngle})`}
-                      fill={active ? "#e8a33d" : "rgba(242,234,216,0.3)"}
+                      fill={active ? "#38d6d0" : "rgba(125,142,169,0.32)"}
                     />
                   </g>
                 );
@@ -671,7 +616,7 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                     ?.scrollIntoView({ behavior: "smooth", block: "start" })
                 }
                 aria-label={`Show ${hiddenCount} more branches in the list`}
-                className="absolute left-1/2 top-2 z-30 -translate-x-1/2 rounded-full border border-dashed border-bone/30 bg-coal/90 px-3.5 py-2 font-mono text-[10px] uppercase tracking-[0.16em] text-parchment/60 transition hover:border-ember/60 hover:text-bone"
+                className="absolute left-1/2 top-2 z-30 -translate-x-1/2 rounded-none border border-dashed border-steel/40 bg-coal/90 px-3.5 py-2 font-mono text-[9px] uppercase tracking-[0.16em] text-parchment/60 transition hover:border-cyan/60 hover:text-bone"
               >
                 +{hiddenCount} more ↓
               </button>
@@ -682,38 +627,56 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                 key={focus.id}
                 className="animate-rise pointer-events-auto w-[280px] sm:w-[340px]"
               >
-                <TiltCard className="overflow-hidden rounded-3xl border border-bone/20 bg-ash shadow-card">
-                  <div className="relative h-[180px] w-full overflow-hidden bg-coal sm:h-[215px]">
-                    <Portrait
-                      card={focus}
-                      className="h-full w-full object-cover object-top"
-                      monogramClassName="h-full w-full"
-                    />
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink via-ink/25 to-transparent" />
-                    <div className="absolute inset-x-0 bottom-0 p-4">
-                      <h1 className="font-display text-2xl leading-none tracking-tight text-bone sm:text-3xl">
-                        {focus.name}
-                      </h1>
+                <div
+                  className={`relative transition-transform duration-300 ease-out hover:-translate-y-0.5 ${
+                    hovered ? "-translate-y-0.5" : ""
+                  }`}
+                >
+                  <div
+                    className={`border bg-coal shadow-card transition-colors ${
+                      hovered ? "border-cyan/40" : "border-smoke"
+                    }`}
+                  >
+                  <Card
+                    className="!rounded-none !border-0 !bg-transparent"
+                    styles={{ body: { padding: 0 } }}
+                    cover={
+                      <div className="relative h-[180px] w-full overflow-hidden border-b border-smoke bg-night sm:h-[215px]">
+                        <Portrait
+                          card={focus}
+                          className="h-full w-full object-cover object-top"
+                          monogramClassName="h-full w-full"
+                        />
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink via-ink/25 to-transparent" />
+                        <div className="absolute inset-x-0 bottom-0 p-4">
+                          <p className="font-mono text-[7px] uppercase tracking-[0.24em] text-cyan/80">
+                            Focus node / {focus.id.slice(0, 8)}
+                          </p>
+                          <h1 className="mt-1 font-display text-2xl uppercase leading-none tracking-[0.04em] text-bone sm:text-[28px]">
+                            {focus.name}
+                          </h1>
+                        </div>
+                      </div>
+                    }
+                  >
+                    <div className="flex flex-wrap items-center gap-1 p-2.5">
+                      <Pill className={BUCKET_BADGE[focus.bucket]}>{focus.bucketLabel}</Pill>
+                      {focus.era ? (
+                        <Pill className="!border-smoke !text-parchment/65">{focus.era}</Pill>
+                      ) : null}
+                      {focus.origin ? (
+                        <Pill className="!border-smoke !text-parchment/60">{focus.origin}</Pill>
+                      ) : null}
+                      {focus.genres[0] ? (
+                        <Pill className="!border-smoke/60 !text-steel/80">{focus.genres[0]}</Pill>
+                      ) : null}
+                      <Pill className="!ml-auto !border-smoke/60 !text-steel/60">
+                        {`${focus.degree} ${focus.degree === 1 ? "link" : "links"}`}
+                      </Pill>
                     </div>
+                  </Card>
                   </div>
-                  <div className="flex flex-wrap items-center gap-1 border-t border-bone/10 p-3">
-                    <Pill className={BUCKET_TONES[focus.bucket].active}>
-                      {focus.bucketLabel}
-                    </Pill>
-                    {focus.era ? (
-                      <Pill className="border-bone/15 text-parchment/65">{focus.era}</Pill>
-                    ) : null}
-                    {focus.origin ? (
-                      <Pill className="border-bone/15 text-parchment/60">{focus.origin}</Pill>
-                    ) : null}
-                    {focus.genres[0] ? (
-                      <Pill className="border-bone/10 text-parchment/50">{focus.genres[0]}</Pill>
-                    ) : null}
-                    <Pill className="ml-auto border-bone/10 text-parchment/35">
-                      {`${focus.degree} ${focus.degree === 1 ? "link" : "links"}`}
-                    </Pill>
-                  </div>
-                </TiltCard>
+                </div>
               </div>
             </div>
 
@@ -742,8 +705,8 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
                   title={`${card.name} · ${relation === "influencedBy" ? "ancestor" : "descendant"}`}
                   className={`group absolute z-10 flex -translate-y-1/2 cursor-pointer touch-none select-none items-center rounded-full border bg-coal/90 pr-2.5 shadow-card transition-transform duration-150 disabled:opacity-40 ${
                     active
-                      ? "scale-110 border-ember/70 shadow-[0_14px_40px_rgba(0,0,0,0.5)]"
-                      : "border-bone/20 hover:border-bone/40"
+                      ? "scale-110 border-cyan/70 bg-[#0d2230] shadow-[0_14px_40px_rgba(0,0,0,0.5)]"
+                      : "border-smoke hover:border-steel/70"
                   } ${travelling === card.id ? "animate-glow" : ""}`}
                   style={
                     relation === "influencedBy"
@@ -775,128 +738,154 @@ export default function ExploreTree({ view }: { view: ExploreView }) {
           </div>
         </div>
 
-        <article className="mb-4 overflow-hidden rounded-3xl border border-bone/15 bg-ash shadow-card sm:hidden">
-          <div className="relative h-[210px] w-full overflow-hidden bg-coal">
-            <Portrait
-              card={focus}
-              className="h-full w-full object-cover object-top"
-              monogramClassName="h-full w-full"
-            />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink via-ink/25 to-transparent" />
-            <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4">
-              <h1 className="font-display text-2xl leading-none tracking-tight text-bone">
-                {focus.name}
-              </h1>
-              {focus.imagePage ? (
-                <a
-                  href={focus.imagePage}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-mono text-[8px] uppercase tracking-[0.14em] text-parchment/40 underline-offset-4"
-                >
-                  Photo · Wikimedia
-                </a>
-              ) : null}
+        <Card
+          className="mb-3 !rounded-none !border-smoke !bg-coal shadow-card sm:!hidden"
+          styles={{ body: { padding: 0 } }}
+          cover={
+            <div className="relative h-[210px] w-full overflow-hidden border-b border-smoke bg-night">
+              <Portrait
+                card={focus}
+                className="h-full w-full object-cover object-top"
+                monogramClassName="h-full w-full"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink via-ink/25 to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4">
+                <div className="min-w-0">
+                  <p className="font-mono text-[7px] uppercase tracking-[0.24em] text-cyan/80">
+                    Focus node / {focus.id.slice(0, 8)}
+                  </p>
+                  <h1 className="mt-1 truncate font-display text-2xl uppercase leading-none tracking-[0.04em] text-bone">
+                    {focus.name}
+                  </h1>
+                </div>
+                {focus.imagePage ? (
+                  <a
+                    href={focus.imagePage}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="shrink-0 font-mono text-[7px] uppercase tracking-[0.14em] text-steel/60 underline-offset-4"
+                  >
+                    Photo · Wikimedia
+                  </a>
+                ) : null}
+              </div>
             </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-1 border-t border-bone/10 p-3">
-            <Pill className={BUCKET_TONES[focus.bucket].active}>{focus.bucketLabel}</Pill>
+          }
+        >
+          <div className="flex flex-wrap items-center gap-1 p-2.5">
+            <Pill className={BUCKET_BADGE[focus.bucket]}>{focus.bucketLabel}</Pill>
             {focus.era ? (
-              <Pill className="border-bone/15 text-parchment/65">{focus.era}</Pill>
+              <Pill className="!border-smoke !text-parchment/65">{focus.era}</Pill>
             ) : null}
             {focus.origin ? (
-              <Pill className="border-bone/15 text-parchment/60">{focus.origin}</Pill>
+              <Pill className="!border-smoke !text-parchment/60">{focus.origin}</Pill>
             ) : null}
             {focus.genres[0] ? (
-              <Pill className="border-bone/10 text-parchment/50">{focus.genres[0]}</Pill>
+              <Pill className="!border-smoke/60 !text-steel/80">{focus.genres[0]}</Pill>
             ) : null}
-            <Pill className="ml-auto border-bone/10 text-parchment/35">
+            <Pill className="!ml-auto !border-smoke/60 !text-steel/60">
               {`${focus.degree} ${focus.degree === 1 ? "link" : "links"}`}
             </Pill>
           </div>
-        </article>
+        </Card>
 
         <section
           id="all-branches"
           aria-label="All branches"
-          className={`mt-5 scroll-mt-4 border-t border-bone/10 pt-4 ${
+          className={`mt-4 scroll-mt-4 border-t border-smoke/70 pt-3 ${
             hiddenCount > 0 ? "" : "sm:hidden"
           }`}
         >
-            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="font-mono text-[10px] uppercase tracking-[0.28em] text-parchment/45">
-                All branches
-              </h2>
-              <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-parchment/30">
-                {source.length} {source.length === 1 ? "branch" : "branches"}
-                {allBranches ? "" : view.branchTotal > source.length ? ` · ${view.branchTotal} total` : ""}
-              </span>
-            </div>
-            <div className="space-y-4">
-              {[
-                { key: "ancestors" as const, label: "Ancestors", list: parents },
-                { key: "descendants" as const, label: "Descendants", list: children },
-              ].map(({ key, label, list }) => {
-                const open = openSections[key];
-                const visible = open ? list : list.slice(0, LIST_PREVIEW);
-                return list.length ? (
-                  <div key={key}>
-                    <p className="mb-1 font-mono text-[9px] uppercase tracking-[0.2em] text-parchment/30">
-                      {label} · {list.length}
-                    </p>
-                    <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
-                      {visible.map((branch) => (
-                        <li key={branch.card.id}>
-                          <button
-                            type="button"
-                            onClick={() => travel(branch.card.id)}
-                            disabled={pending}
-                            className="flex w-full items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-left transition hover:bg-ash/80 disabled:opacity-50"
-                          >
-                            <span className="h-8 w-8 shrink-0 overflow-hidden rounded-md border border-bone/10">
-                              <Portrait
-                                card={branch.card}
-                                className="h-full w-full object-cover"
-                                monogramClassName="h-full w-full"
-                              />
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate font-display text-[15px] leading-tight text-bone/90">
-                                {branch.card.name}
-                              </span>
-                              <span className="block truncate font-mono text-[9px] uppercase tracking-[0.1em] text-parchment/35">
-                                {[branch.card.era, branch.card.genres[0]]
-                                  .filter(Boolean)
-                                  .join(" · ") || branch.card.bucketLabel}
-                              </span>
-                            </span>
-                            <span
-                              className={`h-1.5 w-1.5 shrink-0 rounded-full ${bucketDot(branch.card.bucket)}`}
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="flex items-center gap-2 font-mono text-[9px] uppercase tracking-[0.28em] text-parchment/55">
+              <span className="h-1 w-1 bg-cyan" />
+              All branches
+            </h2>
+            <span className="font-mono text-[8px] uppercase tracking-[0.14em] text-steel/50">
+              {view.branchTotal} {view.branchTotal === 1 ? "branch" : "branches"}
+            </span>
+          </div>
+          <div className="space-y-4">
+            {[
+              { key: "ancestors" as const, label: "Ancestors", list: parents, total: parentTotal },
+              {
+                key: "descendants" as const,
+                label: "Descendants",
+                list: children,
+                total: childTotal,
+              },
+            ].map(({ key, label, list, total }) => {
+              const open = openSections[key];
+              const visible = open ? list : list.slice(0, LIST_PREVIEW);
+              return total ? (
+                <div key={key}>
+                  <p className="mb-1.5 flex items-center gap-2 font-mono text-[8px] uppercase tracking-[0.2em] text-steel/60">
+                    <span
+                      className={`h-1 w-1 ${
+                        key === "ancestors" ? "bg-ember" : "bg-cyan"
+                      }`}
+                    />
+                    {label} <span className="text-steel/40">· {total}</span>
+                  </p>
+                  <List
+                    dataSource={visible}
+                    grid={{ gutter: 8, xs: 1, sm: 2, lg: 3 }}
+                    renderItem={(branch) => (
+                      <List.Item className="!m-0 !border-0 !p-0">
+                        <button
+                          type="button"
+                          onClick={() => travel(branch.card.id)}
+                          disabled={pending}
+                          className="flex w-full items-center gap-2.5 border border-transparent px-1.5 py-1.5 text-left transition hover:border-smoke hover:bg-ash/60 disabled:opacity-50"
+                        >
+                          <span className="h-8 w-8 shrink-0 overflow-hidden border border-smoke">
+                            <Portrait
+                              card={branch.card}
+                              className="h-full w-full object-cover"
+                              monogramClassName="h-full w-full"
                             />
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                    {list.length > LIST_PREVIEW ? (
-                      <button
-                        type="button"
-                        onClick={() => toggleSection(key)}
-                        disabled={loadingAll && !allBranches}
-                        className="mt-1.5 rounded-full border border-bone/15 px-3 py-1 font-mono text-[9px] uppercase tracking-[0.14em] text-parchment/50 transition hover:border-bone/35 hover:text-bone disabled:opacity-40"
-                      >
-                        {open
-                          ? "Show less"
-                          : loadingAll
-                            ? "Loading…"
-                            : `Show all ${list.length}`}
-                      </button>
-                    ) : null}
-                  </div>
-                ) : null;
-              })}
-            </div>
-          </section>
-      </main>
-    </div>
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-display text-[13px] uppercase leading-tight tracking-[0.04em] text-bone/90">
+                              {branch.card.name}
+                            </span>
+                            <span className="block truncate font-mono text-[8px] uppercase tracking-[0.1em] text-steel/60">
+                              {[branch.card.era, branch.card.genres[0]]
+                                .filter(Boolean)
+                                .join(" · ") || branch.card.bucketLabel}
+                            </span>
+                          </span>
+                          <Tag
+                            className={`!m-0 shrink-0 !px-1.5 !py-0 !font-mono !text-[7px] !uppercase !tracking-[0.08em] ${BUCKET_BADGE[branch.card.bucket]}`}
+                          >
+                            {branch.card.bucketLabel}
+                          </Tag>
+                        </button>
+                      </List.Item>
+                    )}
+                  />
+                  {total > LIST_PREVIEW ? (
+                    <Button
+                      size="small"
+                      type="text"
+                      onClick={() => toggleSection(key)}
+                      disabled={loadingAll && !allBranches}
+                      className="!mt-1 !h-7 !font-mono !text-[8px] !uppercase !tracking-[0.14em] !text-parchment/60 hover:!text-bone"
+                    >
+                      {open
+                        ? "Show less"
+                        : loadingAll
+                          ? "Loading…"
+                          : `Show all ${total}`}
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null;
+            })}
+          </div>
+        </section>
+        </main>
+      </Layout.Content>
+    </Layout>
   );
 }

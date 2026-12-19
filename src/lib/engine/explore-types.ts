@@ -1,5 +1,8 @@
 import type { PracticeBucket } from "./types";
 
+/** How many ancestors and descendants the map asks for per side. */
+export const EXPLORE_SIDE_LIMIT = 40;
+
 /**
  * Client-safe shapes for the explorer. They live in the pure engine module so a
  * client component can import the types without touching the server module.
@@ -26,11 +29,24 @@ export type ExploreBranch = {
   relation: "influencedBy" | "influenced";
 };
 
+/** A bounded map neighbourhood: the focus plus a paged ring of neighbours. */
+export type ExploreNeighborhood = {
+  focus: ExploreCard;
+  ancestors: ExploreBranch[];
+  descendants: ExploreBranch[];
+  ancestorTotal: number;
+  descendantTotal: number;
+  missingArtistId?: string;
+};
+
 export type ExploreView = {
   focus: ExploreCard;
   branches: ExploreBranch[];
   /** Neighbours that exist, before the display cap. */
   branchTotal: number;
+  /** Full ancestor/descendant counts, before the display cap. */
+  ancestorTotal: number;
+  descendantTotal: number;
   /** True when the URL asked for an artist that is not in the published graph. */
   missingArtistId?: string;
 };

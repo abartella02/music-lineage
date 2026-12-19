@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Button, Tag } from "antd";
 import Dialog from "./Dialog";
 import type { PathStep } from "@/lib/engine/types";
 import type { Stats } from "@/lib/storage";
@@ -90,78 +91,119 @@ export default function WinDialog({
       onClose={onClose}
       eyebrow={practice ? "Practice pair" : `Daily #${number ?? "—"}`}
       title={title}
+      width={560}
     >
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <p className="font-mono text-xs uppercase tracking-[0.18em] text-parchment/60">
-            {solved
-              ? `${moves} ${moves === 1 ? "move" : "moves"}`
-              : `${moves} ${moves === 1 ? "move" : "moves"} made`}
-            <span className="mx-2 text-bone/25">/</span>
-            par {par}
-          </p>
-          {hints > 0 ? (
-            <p className="font-mono text-xs uppercase tracking-[0.18em] text-ember/80">
-              {hints} {hints === 1 ? "hint" : "hints"}
+      <div className="space-y-4">
+        <div className="grid grid-cols-3 divide-x divide-smoke border border-smoke bg-night/40">
+          <div className="px-3 py-2.5">
+            <p className="font-mono text-[8px] uppercase tracking-[0.2em] text-steel/70">
+              Moves
             </p>
-          ) : null}
+            <p className="metric mt-1 font-mono text-xl leading-none text-bone">{moves}</p>
+          </div>
+          <div className="px-3 py-2.5">
+            <p className="font-mono text-[8px] uppercase tracking-[0.2em] text-steel/70">Par</p>
+            <p className="metric mt-1 font-mono text-xl leading-none text-parchment">{par}</p>
+          </div>
+          <div className="px-3 py-2.5">
+            <p className="font-mono text-[8px] uppercase tracking-[0.2em] text-steel/70">
+              Hints
+            </p>
+            <p
+              className={`metric mt-1 font-mono text-xl leading-none ${
+                hints > 0 ? "text-ember" : "text-steel/60"
+              }`}
+            >
+              {hints}
+            </p>
+          </div>
         </div>
 
         <div>
-          <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.28em] text-parchment/45">
-            {solved ? "Your chain" : "Shortest route"}
-          </p>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
+          <div className="flex items-center justify-between">
+            <p className="font-mono text-[8px] uppercase tracking-[0.28em] text-steel/70">
+              {solved ? "Your chain" : "Shortest route"}
+            </p>
+            {solved ? (
+              <Tag className="!m-0 !border-acid/40 !bg-acid/10 !font-mono !text-[8px] !uppercase !tracking-[0.16em] !text-acid">
+                {perfect ? "optimal" : "verified"}
+              </Tag>
+            ) : null}
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1.5">
             {path.map((step, position) => (
-              <span key={`${step.id}-${position}`} className="flex items-center gap-2">
-                {position > 0 ? <span className="font-mono text-ember/80">→</span> : null}
-                <span className="rounded-full border border-bone/15 bg-ash px-3 py-1 text-sm text-bone">
+              <span key={`${step.id}-${position}`} className="flex items-center gap-1.5">
+                {position > 0 ? (
+                  <span className="font-mono text-[10px] text-cyan/80">→</span>
+                ) : null}
+                <Tag className="!m-0 !border-smoke !bg-night/70 !px-2.5 !py-1 !font-mono !text-[10px] !uppercase !tracking-[0.06em] !text-bone">
                   {step.name}
-                </span>
+                </Tag>
               </span>
             ))}
           </div>
         </div>
 
         {stats && !practice ? (
-          <div className="flex items-center gap-4 border-y border-bone/10 py-3 font-mono text-[11px] uppercase tracking-[0.18em] text-parchment/60">
-            <span>
-              <span className="text-ember">🔥</span> {stats.streak} streak
-            </span>
-            <span>{stats.solved} solved</span>
-            <span>best {stats.maxStreak}</span>
+          <div className="flex items-center justify-between gap-4 border-y border-smoke/70 py-2.5">
+            <div className="text-center">
+              <p className="metric font-mono text-lg leading-none text-ember">{stats.streak}</p>
+              <p className="mt-1 font-mono text-[7px] uppercase tracking-[0.16em] text-steel/60">
+                streak
+              </p>
+            </div>
+            <div className="text-center">
+              <p className="metric font-mono text-lg leading-none text-bone">{stats.solved}</p>
+              <p className="mt-1 font-mono text-[7px] uppercase tracking-[0.16em] text-steel/60">
+                solved
+              </p>
+            </div>
+            <div className="text-center">
+              <p className="metric font-mono text-lg leading-none text-parchment">
+                {stats.maxStreak}
+              </p>
+              <p className="mt-1 font-mono text-[7px] uppercase tracking-[0.16em] text-steel/60">
+                best
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="font-mono text-[8px] uppercase tracking-[0.16em] text-steel/60">
+                next puzzle
+              </p>
+              <p className="metric mt-1 font-mono text-sm leading-none text-parchment/80">
+                {countdown}
+              </p>
+            </div>
           </div>
-        ) : null}
-
-        {!practice ? (
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-parchment/45">
-            Next puzzle in <span className="text-bone/80">{countdown}</span> UTC
+        ) : !practice ? (
+          <p className="border-y border-smoke/70 py-2.5 font-mono text-[9px] uppercase tracking-[0.18em] text-steel/60">
+            Next puzzle in <span className="metric text-parchment/80">{countdown}</span> UTC
           </p>
         ) : null}
 
         <div className="flex flex-col gap-2">
-          <button
-            type="button"
+          <Button
+            type="primary"
+            block
+            size="large"
             onClick={copy}
-            className="w-full rounded-xl bg-bone px-5 py-3 text-sm font-semibold text-ink transition hover:bg-parchment"
+            className="!h-10 !font-mono !text-[10px] !uppercase !tracking-[0.18em]"
           >
             {copied ? "Copied to clipboard ✓" : "Copy result"}
-          </button>
+          </Button>
           <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
+            <Button
               onClick={onPractice}
-              className="rounded-xl border border-bone/15 px-4 py-2.5 text-sm text-bone transition hover:border-bone/35 hover:bg-ash"
+              className="!h-9 !font-mono !text-[9px] !uppercase !tracking-[0.14em]"
             >
               Practice pair
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
               onClick={onClose}
-              className="rounded-xl border border-bone/15 px-4 py-2.5 text-sm text-parchment/75 transition hover:border-bone/35 hover:text-bone"
+              className="!h-9 !font-mono !text-[9px] !uppercase !tracking-[0.14em]"
             >
               Back to board
-            </button>
+            </Button>
           </div>
         </div>
       </div>

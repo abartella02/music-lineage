@@ -8,6 +8,7 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import { Tag } from "antd";
 import type { Artist, BoardMove, Influence } from "@/lib/engine/types";
 
 type ChainGraphProps = {
@@ -76,9 +77,9 @@ const DRIFT_RAMP = 90;
 const DRIFT_FORCE = 0.018;
 
 const STROKE = {
-  dim: "rgba(242, 234, 216, 0.20)",
-  hot: "rgba(232, 163, 61, 0.85)",
-  win: "rgba(182, 227, 107, 0.85)",
+  dim: "rgba(125, 142, 169, 0.22)",
+  hot: "rgba(56, 214, 208, 0.90)",
+  win: "rgba(87, 217, 163, 0.90)",
 };
 
 function clamp(value: number, min: number, max: number): number {
@@ -760,9 +761,15 @@ export default function ChainGraph({
   };
 
   return (
-    <section aria-label="Influence web" className="mt-6">
-      <div className="graph-paper overflow-hidden rounded-2xl border border-bone/12 bg-ink/40">
-        <div ref={wrapperRef} className="relative w-full" style={{ height }}>
+    <section aria-label="Influence web">
+      <div className="relative overflow-hidden border border-smoke/80 bg-[#08101d]">
+        <div ref={wrapperRef} className="console-grid relative w-full" style={{ height }}>
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-px bg-gradient-to-r from-transparent via-cyan/40 to-transparent" />
+          <span className="pointer-events-none absolute left-1.5 top-1.5 z-10 h-2 w-2 border-l border-t border-cyan/30" />
+          <span className="pointer-events-none absolute right-1.5 top-1.5 z-10 h-2 w-2 border-r border-t border-ember/30" />
+          <span className="pointer-events-none absolute bottom-1.5 left-1.5 z-10 h-2 w-2 border-b border-l border-ember/30" />
+          <span className="pointer-events-none absolute bottom-1.5 right-1.5 z-10 h-2 w-2 border-b border-r border-cyan/30" />
+
           {width ? (
             <>
               <svg
@@ -783,7 +790,7 @@ export default function ChainGraph({
                     orient="auto-start-reverse"
                     markerUnits="userSpaceOnUse"
                   >
-                    <path d="M 0 0 L 9 5 L 0 10 Z" fill="#7a7363" />
+                    <path d="M 0 0 L 9 5 L 0 10 Z" fill="#586a86" />
                   </marker>
                   <marker
                     id="lineage-arrow-hot"
@@ -795,7 +802,7 @@ export default function ChainGraph({
                     orient="auto-start-reverse"
                     markerUnits="userSpaceOnUse"
                   >
-                    <path d="M 0 0 L 9 5 L 0 10 Z" fill="#e8a33d" />
+                    <path d="M 0 0 L 9 5 L 0 10 Z" fill="#38d6d0" />
                   </marker>
                   <marker
                     id="lineage-arrow-win"
@@ -807,7 +814,7 @@ export default function ChainGraph({
                     orient="auto-start-reverse"
                     markerUnits="userSpaceOnUse"
                   >
-                    <path d="M 0 0 L 9 5 L 0 10 Z" fill="#b6e36b" />
+                    <path d="M 0 0 L 9 5 L 0 10 Z" fill="#57d9a3" />
                   </marker>
                 </defs>
 
@@ -818,8 +825,8 @@ export default function ChainGraph({
                       y1={emptyHint.from.y}
                       x2={emptyHint.to.x}
                       y2={emptyHint.to.y}
-                      stroke="rgba(242, 234, 216, 0.16)"
-                      strokeWidth={1.2}
+                      stroke="rgba(125, 142, 169, 0.28)"
+                      strokeWidth={1.1}
                       strokeDasharray="2 9"
                       strokeLinecap="round"
                     />
@@ -827,8 +834,8 @@ export default function ChainGraph({
                       cx={emptyHint.mid.x}
                       cy={emptyHint.mid.y}
                       r={11}
-                      fill="#141310"
-                      stroke="rgba(242, 234, 216, 0.16)"
+                      fill="#0b1220"
+                      stroke="rgba(125, 142, 169, 0.28)"
                     />
                     <text
                       x={emptyHint.mid.x}
@@ -836,7 +843,7 @@ export default function ChainGraph({
                       textAnchor="middle"
                       dominantBaseline="central"
                       fontSize={11}
-                      fill="rgba(232, 163, 61, 0.75)"
+                      fill="rgba(245, 165, 36, 0.8)"
                       fontFamily="ui-monospace, monospace"
                     >
                       ?
@@ -885,10 +892,10 @@ export default function ChainGraph({
                         d={`M ${source.x} ${source.y} Q ${controlX} ${controlY} ${sink.x} ${sink.y}`}
                         fill="none"
                         stroke={stroke}
-                        strokeWidth={isWin ? 2.3 : isHot ? 1.7 : 1.1}
+                        strokeWidth={isWin ? 2.2 : isHot ? 1.7 : 1}
                         strokeLinecap="round"
                         markerEnd={`url(#${marker})`}
-                        opacity={isMuted ? 0.3 : 1}
+                        opacity={isMuted ? 0.25 : 1}
                         className="transition-[stroke,opacity] duration-200"
                       />
                     );
@@ -900,19 +907,17 @@ export default function ChainGraph({
                 const isNeighbour = !neighbours || neighbours.has(node.id);
                 const isWin = solved && winIds.has(node.id);
 
-                const roleClass = node.detached
-                  ? "border-dashed border-bone/25 bg-coal/60"
-                  : node.role === "start"
-                    ? "border-ember/45 bg-gradient-to-b from-ember/[0.12] to-coal"
-                    : node.role === "target"
-                      ? "border-acid/40 bg-gradient-to-b from-acid/[0.10] to-coal"
-                      : "border-bone/15 bg-coal/95";
-
-                const stateClass = isActive
-                  ? "border-ember/70 ring-1 ring-ember/30"
+                const toneClass = isActive
+                  ? "border-cyan/80 bg-[#0d2230] shadow-[0_0_20px_rgba(56,214,208,0.18)] ring-1 ring-cyan/30"
                   : isWin
-                    ? "border-acid/45"
-                    : "";
+                    ? "border-acid/70 bg-[#0d241f] shadow-[0_0_24px_rgba(87,217,163,0.16)]"
+                    : node.detached
+                      ? "border-dashed border-rust/50 bg-rust/[0.06]"
+                      : node.role === "start"
+                        ? "border-ember/70 bg-ember/[0.07] shadow-amber"
+                        : node.role === "target"
+                          ? "border-cyan/70 bg-cyan/[0.07] shadow-cyan"
+                          : "border-smoke bg-coal/95 hover:border-steel/70";
 
                 return (
                   <button
@@ -949,11 +954,9 @@ export default function ChainGraph({
                     title={`${node.artist.name}${
                       node.artist.genres.length ? ` — ${node.artist.genres.join(", ")}` : ""
                     }${node.pinned ? "" : " · drag to reposition"}`}
-                    className={`animate-rise absolute flex touch-none select-none items-center justify-center rounded-xl border px-2 text-center outline-none transition duration-200 focus-visible:ring-2 focus-visible:ring-ember/60 ${
+                    className={`animate-rise absolute flex touch-none select-none items-center justify-center rounded-sm border px-1 text-center outline-none transition duration-200 focus-visible:ring-2 focus-visible:ring-cyan/60 ${
                       node.pinned ? "cursor-default" : "cursor-grab active:cursor-grabbing"
-                    } ${isNeighbour ? "" : "opacity-45"} ${
-                      isWin ? "shadow-[0_0_26px_rgba(182,227,107,0.13)]" : ""
-                    } ${roleClass} ${stateClass}`}
+                    } ${isNeighbour ? "" : "opacity-40"} ${toneClass}`}
                     style={{
                       left: node.x - node.width / 2,
                       top: node.y - node.height / 2,
@@ -966,14 +969,16 @@ export default function ChainGraph({
                         <span className="sr-only">{roleTag(node.role)}</span>
                       ) : null}
                       <span
-                        className={`max-w-full truncate font-display leading-tight text-bone ${
+                        className={`max-w-full truncate font-display uppercase leading-tight tracking-[0.06em] ${
+                          isWin && !isActive ? "text-acid" : "text-bone"
+                        } ${
                           compact
                             ? node.role === "mid"
+                              ? "text-[9px]"
+                              : "text-[10px]"
+                            : node.role === "mid"
                               ? "text-[11px]"
                               : "text-[13px]"
-                            : node.role === "mid"
-                              ? "text-[14px]"
-                              : "text-[17px]"
                         }`}
                       >
                         {node.artist.name}
@@ -987,54 +992,86 @@ export default function ChainGraph({
         </div>
       </div>
 
-      <div className="mt-3 min-h-[78px] rounded-xl border border-bone/10 bg-ash/40 px-4 py-3">
-        {activeNode ? (
-          <div>
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <p className="font-display text-lg leading-tight text-bone">
-                {activeNode.artist.name}
-              </p>
+      <div className="mt-2 border border-smoke bg-coal/55">
+        <div className="flex items-center justify-between gap-2 border-b border-smoke/70 px-2.5 py-1.5">
+          <span className="font-mono text-[8px] uppercase tracking-[0.22em] text-parchment/60">
+            Inspector
+          </span>
+          <span className="font-mono text-[7px] uppercase tracking-[0.18em] text-steel/50">
+            {activeNode ? "sel / linked node" : "idle / select a node"}
+          </span>
+        </div>
+        <div className="px-2.5 py-2">
+          <div key={activeNode?.id ?? "idle"} className="animate-inspector">
+            {activeNode ? (
+            <div>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <p className="font-display text-[17px] uppercase leading-tight tracking-[0.05em] text-bone">
+                  {activeNode.artist.name}
+                </p>
+                {activeNode.artist.era ? (
+                  <span className="font-mono text-[8px] uppercase tracking-[0.16em] text-steel/70">
+                    {activeNode.artist.era}
+                  </span>
+                ) : null}
+              </div>
+              {activeNode.artist.genres.length || activeNode.artist.origin ? (
+                <p className="mt-0.5 font-mono text-[8px] uppercase tracking-[0.12em] text-steel/60">
+                  {activeNode.artist.genres.join(" / ")}
+                  {activeNode.artist.origin ? ` · ${activeNode.artist.origin}` : ""}
+                </p>
+              ) : null}
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {activeLinks.length ? (
+                  activeLinks.map((link) => {
+                    const other = nodeById.get(link.otherId)?.artist.name ?? link.otherId;
+                    return (
+                      <Tag
+                        key={link.key}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setSelected(link.otherId)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            setSelected(link.otherId);
+                          }
+                        }}
+                        className="!m-0 cursor-pointer !border-smoke !bg-night/70 !px-2 !py-0.5 !font-mono !text-[9px] !uppercase !tracking-[0.08em] !text-parchment/75 hover:!border-cyan/50 hover:!text-bone"
+                      >
+                        <span
+                          className={`mr-1 ${
+                            link.outgoing ? "text-cyan" : "text-ember"
+                          }`}
+                        >
+                          {link.outgoing ? "→" : "←"}
+                        </span>
+                        <span className="text-steel/70">
+                          {link.outgoing ? "influenced" : "influenced by"}
+                        </span>{" "}
+                        {other}
+                      </Tag>
+                    );
+                  })
+                ) : (
+                  <span className="font-mono text-[8px] uppercase tracking-[0.14em] text-steel/50">
+                    No links placed yet
+                  </span>
+                )}
+              </div>
+              {activeNote ? (
+                <p className="mt-1.5 font-mono text-[9px] leading-relaxed text-steel/55">
+                  ↳ {activeNote}
+                </p>
+              ) : null}
             </div>
-            {activeNode.artist.genres.length || activeNode.artist.era ? (
-              <p className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-parchment/40">
-                {activeNode.artist.genres.join(" / ")}
-                {activeNode.artist.era ? ` · ${activeNode.artist.era}` : ""}
-                {activeNode.artist.origin ? ` · ${activeNode.artist.origin}` : ""}
-              </p>
-            ) : null}
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {activeLinks.length ? (
-                activeLinks.map((link) => (
-                  <button
-                    key={link.key}
-                    type="button"
-                    onClick={() => setSelected(link.otherId)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-bone/10 bg-ink/40 px-2.5 py-1 text-[11px] text-parchment/70 transition hover:border-ember/40 hover:text-bone"
-                  >
-                    <span className="font-mono text-[10px] text-ember/90">
-                      {link.outgoing ? "→" : "←"}
-                    </span>
-                    {link.outgoing ? "influenced" : "influenced by"}{" "}
-                    <span className="text-bone/90">
-                      {nodeById.get(link.otherId)?.artist.name ?? link.otherId}
-                    </span>
-                  </button>
-                ))
-              ) : (
-                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-parchment/35">
-                  No links placed yet
-                </span>
-              )}
-            </div>
-            {activeNote ? (
-              <p className="mt-2 text-[11px] leading-relaxed text-parchment/40">↳ {activeNote}</p>
-            ) : null}
+          ) : (
+            <p className="font-mono text-[8px] uppercase leading-relaxed tracking-[0.16em] text-steel/55">
+              {detailText}
+            </p>
+          )}
           </div>
-        ) : (
-          <p className="font-mono text-[10px] uppercase leading-relaxed tracking-[0.16em] text-parchment/40">
-            {detailText}
-          </p>
-        )}
+        </div>
       </div>
     </section>
   );

@@ -3,10 +3,11 @@
 @tailwind utilities;
 
 :root {
-  --font-display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
-  --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
-  --background: #0c0b09;
-  --foreground: #f2ead8;
+  --font-display: "Bahnschrift", "DIN Alternate", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  --background: #0b1220;
+  --foreground: #e8eef8;
+  --grid-line: rgba(125, 142, 169, 0.045);
 }
 
 * {
@@ -15,6 +16,7 @@
 
 html {
   scroll-behavior: smooth;
+  background-color: var(--background);
 }
 
 body {
@@ -22,34 +24,53 @@ body {
   margin: 0;
   background-color: var(--background);
   color: var(--foreground);
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: "Bahnschrift", "DIN Alternate", "Segoe UI", system-ui, -apple-system, Roboto,
+    Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  pointer-events: none;
-  opacity: 0.04;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+body.console {
+  background-image:
+    radial-gradient(960px 540px at 12% -10%, rgba(56, 214, 208, 0.09), transparent 62%),
+    radial-gradient(760px 480px at 92% -4%, rgba(245, 165, 36, 0.055), transparent 60%),
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: auto, auto, 40px 40px, 40px 40px;
+  background-position: 0 0, 0 0, -1px -1px, -1px -1px;
+  background-attachment: fixed;
 }
 
 ::selection {
-  background: #e8a33d;
-  color: #0c0b09;
+  background: #38d6d0;
+  color: #071018;
 }
 
-input::placeholder {
-  color: rgba(217, 207, 184, 0.38);
+input::placeholder,
+textarea::placeholder {
+  color: rgba(167, 182, 205, 0.38) !important;
+}
+
+/* Small-caps console label. */
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-transform: uppercase;
+  letter-spacing: 0.26em;
+  color: #7d8ea9;
+}
+
+.metric {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
 }
 
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -57,55 +78,139 @@ input::placeholder {
   }
 }
 
-@keyframes glow {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(182, 227, 107, 0);
+@keyframes inspector-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
   }
-  50% {
-    box-shadow: 0 0 34px 2px rgba(182, 227, 107, 0.16);
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
-@keyframes marquee {
+@keyframes map-node-in {
   from {
-    transform: translateX(0);
+    opacity: 0;
+    filter: blur(5px);
   }
   to {
-    transform: translateX(-50%);
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+@keyframes map-edge-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 rgba(87, 217, 163, 0.5);
+  }
+  50% {
+    opacity: 0.55;
+    box-shadow: 0 0 0 4px rgba(87, 217, 163, 0);
+  }
+}
+
+@keyframes glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(56, 214, 208, 0);
+  }
+  50% {
+    box-shadow: 0 0 30px 2px rgba(56, 214, 208, 0.18);
+  }
+}
+
+@keyframes scan {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
   }
 }
 
 .animate-rise {
-  animation: rise 0.35s ease both;
+  animation: rise 0.3s ease both;
+}
+
+.animate-inspector {
+  animation: inspector-in 150ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.map-node-entering {
+  animation: map-node-in 500ms ease both;
+}
+
+.map-edge-entering {
+  animation: map-edge-in 500ms ease both;
 }
 
 .animate-glow {
-  animation: glow 2.6s ease-in-out infinite;
+  animation: glow 2.4s ease-in-out infinite;
+}
+
+.status-dot {
+  display: inline-block;
+  height: 6px;
+  width: 6px;
+  border-radius: 999px;
+  background: #57d9a3;
+  animation: pulse-dot 2.2s ease-in-out infinite;
+}
+
+.scanline {
+  position: relative;
+  overflow: hidden;
+}
+
+.scanline::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(56, 214, 208, 0.55), transparent);
+  animation: scan 7s linear infinite;
 }
 
 .hairline {
   background-image: linear-gradient(
     to right,
     transparent,
-    rgba(242, 234, 216, 0.22),
+    rgba(56, 214, 208, 0.28),
     transparent
   );
 }
 
-.graph-paper {
+.console-grid {
+  background-color: #08101d;
   background-image:
-    radial-gradient(90% 120% at 50% 0%, rgba(232, 163, 61, 0.05), transparent 62%),
-    radial-gradient(circle at 1px 1px, rgba(242, 234, 216, 0.07) 1px, transparent 0);
-  background-size: 100% 100%, 22px 22px;
-  background-position: 0 0, -1px -1px;
+    radial-gradient(70% 90% at 50% 0%, rgba(56, 214, 208, 0.055), transparent 62%),
+    linear-gradient(rgba(125, 142, 169, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(125, 142, 169, 0.055) 1px, transparent 1px);
+  background-size: auto, 26px 26px, 26px 26px;
+  background-position: 0 0, -1px -1px, -1px -1px;
 }
 
-.paper {
+/* Legacy alias kept for any remaining class references. */
+.graph-paper {
+  background-color: #08101d;
   background-image:
-    radial-gradient(120% 90% at 15% 0%, rgba(232, 163, 61, 0.09), transparent 55%),
-    radial-gradient(90% 70% at 90% 10%, rgba(109, 132, 96, 0.08), transparent 60%),
-    linear-gradient(180deg, #141310 0%, #0c0b09 100%);
+    radial-gradient(70% 90% at 50% 0%, rgba(56, 214, 208, 0.055), transparent 62%),
+    linear-gradient(rgba(125, 142, 169, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(125, 142, 169, 0.055) 1px, transparent 1px);
+  background-size: auto, 26px 26px, 26px 26px;
 }
 
 .scrollbar-thin::-webkit-scrollbar {
@@ -113,11 +218,54 @@ input::placeholder {
   height: 8px;
 }
 .scrollbar-thin::-webkit-scrollbar-thumb {
-  background: #2a2721;
+  background: #22314b;
   border-radius: 999px;
 }
 .scrollbar-thin::-webkit-scrollbar-track {
   background: transparent;
+}
+
+/* Ant Design surfaces that sit above the page grid. */
+.ant-modal-mask {
+  background: rgba(4, 8, 16, 0.74) !important;
+  backdrop-filter: blur(5px);
+}
+
+.console-modal .ant-modal-content {
+  border: 1px solid #2a3d5c;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.62);
+}
+
+.console-modal .ant-modal-header {
+  border-bottom: 1px solid #1f2d45;
+  margin-bottom: 0;
+  padding: 14px 20px;
+}
+
+.console-modal .ant-modal-body {
+  padding: 18px 20px 20px;
+}
+
+.console-modal .ant-modal-close {
+  inset-inline-end: 12px !important;
+  top: 12px !important;
+  width: auto !important;
+  min-width: 24px;
+  padding-inline: 6px !important;
+}
+
+.console-modal .ant-modal-close-x {
+  width: auto !important;
+  height: auto !important;
+  font-size: inherit;
+  line-height: 1;
+}
+
+.ant-segmented .ant-segmented-item-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
 }
 
 @media (prefers-reduced-motion: reduce) {

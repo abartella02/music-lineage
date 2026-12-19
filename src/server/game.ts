@@ -17,7 +17,7 @@ import type {
   SolutionRequest,
 } from "@/lib/engine/types";
 import { loadGraphIndex } from "./graph";
-import { playerStats, readPlayerId, recordDailySolve } from "./players";
+import { playerStats, readPlayerId, recordDailySolve, shortestSolveMoves } from "./players";
 
 /**
  * Server-side game rules. The client only ever sends ids and a typed name; the
@@ -171,6 +171,10 @@ export async function getDailySetup(date: Date = new Date()): Promise<DailySetup
   const index = await loadGraphIndex();
   const puzzle = index.dailyPuzzle(date);
   const playerId = await readPlayerId();
+  const [stats, shortestSolveToday] = await Promise.all([
+    playerStats(playerId, puzzle.number),
+    shortestSolveMoves(puzzle.number),
+  ]);
 
   return {
     number: puzzle.number,
@@ -181,8 +185,9 @@ export async function getDailySetup(date: Date = new Date()): Promise<DailySetup
       timeZone: "UTC",
     }),
     artistCount: index.artists.length,
+    shortestSolveToday,
     board: buildBoard(index, puzzle.start.id, puzzle.target.id, []),
-    stats: await playerStats(playerId, puzzle.number),
+    stats,
   };
 }
 
@@ -264,7 +269,12 @@ export async function requestHint(input: unknown): Promise<HintResult> {
   if (boardError) return { status: "invalid", message: boardError };
 
   const boardIds = [request.startId, ...request.boardIds, request.targetId];
-  const artist = index.hintForBoard(boardIds, request.targetId, request.excludeArtistIds);
+  const artist = index.hintForBoard(
+    boardIds,
+    request.startId,
+    request.targetId,
+    request.excludeArtistIds,
+  );
   if (!artist || boardIds.includes(artist.id)) return { status: "none" };
 
   return { status: "hint", artist };

@@ -1,5 +1,6 @@
 "use client";
 
+import { Tag } from "antd";
 import Dialog from "./Dialog";
 
 type HowToPlayProps = {
@@ -22,88 +23,88 @@ const steps = [
   },
 ];
 
+const rules: { label: string; body: string }[] = [
+  {
+    label: "Direction",
+    body: "A link counts whichever way the influence flowed. Each arrow points from the influencer to the artist they shaped.",
+  },
+  {
+    label: "Board",
+    body: "Drag any placed name to rearrange the web. The two ends stay pinned to their sides.",
+  },
+  {
+    label: "Hints",
+    body: "Three per puzzle. A hint points to a real next step, not necessarily the shortest one.",
+  },
+  {
+    label: "Practice",
+    body: "Unlimited random pairs, no streak, no waiting for midnight. Pick a difficulty from household down to impossible; deeper buckets draw from artists far fewer people could name.",
+  },
+];
+
+const tagClass =
+  "!m-0 !border-smoke !bg-night/70 !px-2.5 !py-1 !font-mono !text-[10px] !uppercase !tracking-[0.1em] !text-parchment/80";
+
 export default function HowToPlay({ open, onClose }: HowToPlayProps) {
   return (
-    <Dialog open={open} onClose={onClose} eyebrow="The rules" title="How to play">
-      <div className="space-y-5">
-        <p className="text-sm leading-relaxed text-parchment/80">
-          <span className="font-semibold text-bone">Lineage</span> is a daily chain puzzle about
-          musical influence. You do not need to spell anything cleverly — you need to know who
-          borrowed from whom.
+    <Dialog open={open} onClose={onClose} eyebrow="The rules" title="How to play" width={580}>
+      <div className="space-y-4">
+        <p className="text-[13px] leading-relaxed text-parchment/80">
+          <span className="font-display uppercase tracking-[0.08em] text-bone">Lineage</span> is
+          a daily chain puzzle about musical influence. You do not need to spell anything cleverly
+          — you need to know who borrowed from whom.
         </p>
 
-        <div className="space-y-4">
+        <div className="space-y-3">
           {steps.map((step, index) => (
-            <div key={step.title} className="flex gap-3">
-              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-ember/40 font-mono text-[11px] text-ember">
-                {index + 1}
+            <div
+              key={step.title}
+              className="flex gap-3 border border-smoke/70 bg-night/35 px-3 py-2.5"
+            >
+              <span className="metric flex h-6 w-6 shrink-0 items-center justify-center border border-cyan/40 font-mono text-[10px] text-cyan">
+                {String(index + 1).padStart(2, "0")}
               </span>
               <div>
-                <h3 className="text-sm font-semibold text-bone">{step.title}</h3>
-                <p className="mt-1 text-[13px] leading-relaxed text-parchment/65">
-                  {step.body}
-                </p>
+                <h3 className="font-display text-[13px] uppercase tracking-[0.08em] text-bone">
+                  {step.title}
+                </h3>
+                <p className="mt-1 text-[12px] leading-relaxed text-parchment/65">{step.body}</p>
               </div>
             </div>
           ))}
         </div>
 
-        <div className="rounded-xl border border-bone/10 bg-ash/70 p-4">
-          <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.28em] text-parchment/45">
-            Example
+        <div className="border border-smoke bg-night/50 p-3.5">
+          <p className="font-mono text-[8px] uppercase tracking-[0.28em] text-steel/70">
+            Worked example
           </p>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="rounded-full border border-bone/15 px-3 py-1 text-bone">
-              Metallica
-            </span>
-            <span className="font-mono text-ember/80">→</span>
-            <span className="rounded-full border border-acid/40 bg-acid/10 px-3 py-1 text-acid">
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-sm">
+            <Tag className={tagClass}>Metallica</Tag>
+            <span className="font-mono text-[11px] text-cyan">→</span>
+            <Tag className="!m-0 !border-acid/45 !bg-acid/10 !px-2.5 !py-1 !font-mono !text-[10px] !uppercase !tracking-[0.1em] !text-acid">
               Black Sabbath
-            </span>
-            <span className="font-mono text-ember/80">→</span>
-            <span className="rounded-full border border-bone/15 px-3 py-1 text-bone">
-              The Beatles
-            </span>
+            </Tag>
+            <span className="font-mono text-[11px] text-cyan">→</span>
+            <Tag className={tagClass}>The Beatles</Tag>
           </div>
-          <p className="mt-3 text-[13px] leading-relaxed text-parchment/60">
+          <p className="mt-2.5 text-[12px] leading-relaxed text-parchment/60">
             Sabbath were inspired by the Beatles, and Sabbath inspired Metallica. One name is
             enough to connect the two corners.
           </p>
         </div>
 
-        <div className="space-y-2 text-[13px] leading-relaxed text-parchment/60">
-          <p>
-            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ember/80">
-              Direction
-            </span>{" "}
-            — a link counts whichever way the influence flowed. Each arrow points from the
-            influencer to the artist they shaped.
-          </p>
-          <p>
-            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ember/80">
-              Board
-            </span>{" "}
-            — drag any placed name to rearrange the web. The two ends stay pinned to their sides.
-          </p>
-          <p>
-            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ember/80">
-              Hints
-            </span>{" "}
-            — three per puzzle. A hint points to a real next step, not necessarily the shortest
-            one.
-          </p>
-          <p>
-            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ember/80">
-              Practice
-            </span>{" "}
-            — unlimited random pairs, no streak, no waiting for midnight. Pick a difficulty from{" "}
-            <span className="text-parchment/70">household</span> down to{" "}
-            <span className="text-parchment/70">impossible</span>; deeper buckets draw from artists
-            far fewer people could name.
-          </p>
+        <div className="space-y-2 border-t border-smoke/70 pt-3">
+          {rules.map((rule) => (
+            <div key={rule.label} className="flex gap-3">
+              <span className="w-[62px] shrink-0 pt-0.5 font-mono text-[8px] uppercase tracking-[0.16em] text-cyan/80">
+                {rule.label}
+              </span>
+              <p className="text-[12px] leading-relaxed text-parchment/60">{rule.body}</p>
+            </div>
+          ))}
         </div>
 
-        <p className="border-t border-bone/10 pt-4 text-[11px] leading-relaxed text-parchment/35">
+        <p className="border-t border-smoke/70 pt-3 font-mono text-[9px] uppercase leading-relaxed tracking-[0.08em] text-steel/45">
           Links come from published interviews, liner notes, and music histories — a small curated
           core plus a larger dataset of documented influence claims. The graph is deliberately
           opinionated; if a connection feels missing, it probably is.
